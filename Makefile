@@ -1,17 +1,23 @@
+ifeq ($(OS),Windows_NT)
+PYTHON ?= .venv/Scripts/python.exe
+else
+PYTHON ?= .venv/bin/python
+endif
+
 .PHONY: test demo lint knowledge benchmark
 
 test:
-	python -m pytest -q
+	$(PYTHON) -m pytest -q
 
 demo:
-	python -m occupational_fitness_rag.commands demo
+	$(PYTHON) -m occupational_fitness_rag.commands demo
 
 lint:
-	python -m ruff check src tests scripts examples
-	python -m ruff format --check src tests scripts examples
+	$(PYTHON) -m ruff check src tests scripts examples
+	$(PYTHON) -m ruff format --check src tests scripts examples
 
 knowledge:
-	python -m occupational_fitness_rag.commands build-knowledge
+	$(PYTHON) -m occupational_fitness_rag.commands build-knowledge
 
 benchmark:
-	python -m occupational_fitness_rag.commands benchmark
+	$(PYTHON) -m occupational_fitness_rag.commands benchmark

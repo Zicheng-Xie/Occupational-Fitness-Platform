@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 from occupational_fitness_rag.evaluation.anchored_hybrid import rank_channels
 from occupational_fitness_rag.evaluation.graph_contract import file_hash
 from occupational_fitness_rag.evaluation.passage_comparison import read_records
+from occupational_fitness_rag.platform_support import local_reranker_settings
 from occupational_fitness_rag.provenance import digest, write_json
 from tools.run_anchored_hybrid import reconstruct_channels, verify_saved
 from tools.run_planned_hybrid import load_inputs
@@ -83,6 +85,8 @@ def prepare(root, output):
             "use_fp16": True,
         },
     }
+    if sys.platform == "darwin":
+        flag["config"].update(local_reranker_settings(root))
     neo = {
         "experiment_identity": identity,
         "corpus": corpus,

@@ -27,6 +27,7 @@ from occupational_fitness_rag.evaluation.graph_contract import (
     verify_request,
     verify_runtime,
 )
+from occupational_fitness_rag.platform_support import environment_python
 from occupational_fitness_rag.provenance import write_json
 from tools.run_external_graph_retrieval import METHODS, AuditProxy, runtime_environment
 from tools.run_scope88_shared_retrieval import read, verify_files
@@ -128,7 +129,7 @@ def prepare(root, config_path):
         output=cfg["output"],
     )
     environments = {
-        m: runtime_environment(root / f".runtime/{m}/Scripts/python.exe", m, root) for m in METHODS
+        m: runtime_environment(environment_python(root / ".runtime" / m), m, root) for m in METHODS
     }
     if environments != old_manifest["environments"]:
         raise ValueError("Native baseline dependency environment changed")
@@ -308,7 +309,7 @@ def execute(root, protocol, resume=False):
                     ) as log:
                         subprocess.run(
                             [
-                                str(root / f".runtime/{method}/Scripts/python.exe"),
+                                str(environment_python(root / ".runtime" / method)),
                                 "-X",
                                 "utf8",
                                 str(worker),

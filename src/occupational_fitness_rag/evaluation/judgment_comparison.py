@@ -29,6 +29,7 @@ from occupational_fitness_rag.indexing.base import StoredDocument
 from occupational_fitness_rag.ingestion.source_catalogue import SourceCatalogue
 from occupational_fitness_rag.llm import require_local_url
 from occupational_fitness_rag.pipeline.config import load_workflow_config
+from occupational_fitness_rag.platform_support import environment_python
 from occupational_fitness_rag.provenance import digest, write_json
 from occupational_fitness_rag.red_flag import RedFlagEvaluator
 from occupational_fitness_rag.retrieval.bm25 import rank_bm25
@@ -595,7 +596,7 @@ def run_comparison(config_path, output=None, resume=False, stage="all", limit=No
             )
             write_json(request_path, request)
             worker = root / "src/occupational_fitness_rag/evaluation/graph_worker.py"
-            python = root / f".runtime/{method}/Scripts/python.exe"
+            python = environment_python(root / ".runtime" / method)
             try:
                 with (output / f"{method}.log").open("w", encoding="utf-8") as log:
                     subprocess.run(

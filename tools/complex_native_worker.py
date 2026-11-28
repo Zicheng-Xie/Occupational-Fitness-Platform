@@ -6,9 +6,11 @@ import argparse
 import asyncio
 import importlib.metadata
 import shutil
+import sys
 from pathlib import Path
 from time import perf_counter
 
+from occupational_fitness_rag.platform_support import local_reranker_settings
 from tools.complex_ten_contract import (
     DEFAULT,
     METHODS,
@@ -46,6 +48,12 @@ def flag(output, folder, plan):
         read(output / n) for n in ("corpus.json", "queries.json", "anchor_candidates.json")
     ]
     cfg = read(ROOT / "outputs/experiments/scope88_flag_rerank_v2/manifest.json")["config"]
+    if sys.platform == "darwin":
+        cfg = {
+            **cfg,
+            **local_reranker_settings(ROOT),
+            "checkpoint_receipt": str(ROOT / ".runtime/cache/models/bge_download_receipt.json"),
+        }
     job = {
         "experiment_identity": plan["identity"],
         "corpus": corpus,

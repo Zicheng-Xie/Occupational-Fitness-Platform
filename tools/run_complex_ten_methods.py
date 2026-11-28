@@ -17,6 +17,7 @@ from occupational_fitness_rag.evaluation.judgment_comparison import local_post
 from occupational_fitness_rag.evaluation.planned_hybrid import execute_plan
 from occupational_fitness_rag.evaluation.prefix_allocation import allocate_prefix
 from occupational_fitness_rag.indexing.base import StoredDocument
+from occupational_fitness_rag.platform_support import environment_python
 from occupational_fitness_rag.provenance import digest, sha256_bytes, write_json
 from tools.complex_ten_inputs import DEFAULT, METHODS, ROOT, read, rows
 from tools.run_scope88_prefix_allocation import GUARDED_CONFIG
@@ -254,7 +255,7 @@ def execute(output=DEFAULT, selected=None):
             if (folder / "complete.json").exists():
                 continue
             command = [
-                str(ROOT / ".runtime" / envs[method] / "Scripts/python.exe"),
+                str(environment_python(ROOT / ".runtime" / envs[method])),
                 "-X",
                 "utf8",
                 "-m",

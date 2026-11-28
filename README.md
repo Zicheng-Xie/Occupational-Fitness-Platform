@@ -2,6 +2,24 @@
 
 A traceable local assessment workspace for occupational-health teams and commercial-driver reviews. It combines **grounded case intake and deterministic Red Flag rules** with **guideline evidence retrieval and auditable draft reports** across five assessment domains.
 
+## Latest local-model experiments (published 2026-11-29)
+
+The latest saved result snapshot is dated **2026-11-26**: **seven experiment
+conditions**, each planned for **280 evaluation options from 200 synthetic cases**.
+The comparison includes four Top5 model runs, two Qwen3.6 27B Q8 Top10 controls,
+and the completed Qwen3.5 9B Q4 Top10 screening run.
+
+- [Seven-group interactive report](outputs/experiments/complex_234_refinement_20261029/judgment_statistics_280/index.html#seven-overview) · [machine-readable comparison](outputs/experiments/complex_234_refinement_20261029/judgment_statistics_280/seven_experiment_comparison.json).
+- [Experiment results, metric definitions and audit records](docs/local_model_experiments.md).
+- [Focused PDF evidence highlighting](docs/pdf_evidence_highlights.md): verified source pages and case-linked original sentences, with yellow line highlights.
+- [macOS / Apple Silicon setup (Chinese)](docs/macos_setup.md).
+
+**Qwen3.5 9B Q4 Top10 screened: 280/280 valid, 177/280 reference matches
+(63.21%). Qwen3.5 9B Q8 Top10 remains held by the project owner; Qwen3.5 9B
+Q4 Top10 direct has not been run.** The engineering reference labels are not
+independently adjudicated clinical gold. [Synchronization validation and known baseline failures](docs/sync_validation_20261129.md). Failures and information-insufficient
+outputs remain visible rather than being counted as definitive fitness decisions.
+
 ## Engineering architecture
 
 ![Two-module architecture: grounded case intake and Red Flag rules feed exact guideline binding or hybrid RAG, then traceable draft reports and clinician review. ](docs/assets/platform-architecture.svg)
@@ -60,7 +78,7 @@ Solid arrows are commit ancestry; dotted arrows indicate code-content relationsh
 
 ## Modules and technology
 
-Implementation status checked against GitHub `main` on **2026-11-04**. Paths below are relative to `src/occupational_fitness_rag/` unless rooted at another repository directory.
+Integrated clinical-workflow baseline checked on **2026-11-04**; the local review, PDF highlighting and experiment additions below were synchronized on **2026-11-29**. Paths below are relative to `src/occupational_fitness_rag/` unless rooted at another repository directory.
 
 | Module / capability | What it does | Technology stack | Current progress / implementation |
 |---|---|---|---|
@@ -69,7 +87,8 @@ Implementation status checked against GitHub `main` on **2026-11-04**. Paths bel
 | Browser workspace & API | Accepts notes/files, exposes clinical forms, queues assessments and serves saved reports | FastAPI; Uvicorn; HTML / CSS / JavaScript | Local browser workflow and form code present; `api.py`, `web/`, `web/clinical_record.py`, `web/fitness_form.py`. Institutional deployment remains pending. |
 | Evidence provenance & verification | Retains case quotations, guideline PDF coordinates, fingerprints, immutable run bundles and audit events | SHA-256; typed JSON contracts; JSONL audit chain | Implemented in `provenance.py`, `pipeline/workflow.py`, `reporting/`; bundles saved under `outputs/runs/`; 30 fixed synthetic demonstration bundles are included. |
 | Retrieval research | Compares ten retrieval routes on frozen cases and corpus versions | Vector / BM25 / RRF; LightRAG; Microsoft GraphRAG; FlagEmbedding; Neo4j; PageIndex | Executed experimental routes and separate reports; `evaluation/`, root `tools/`, `configs/experiments/`. Some graph results remain qualified by index failures; see [scope88 study](docs/scope88_retrieval_optimization.md). |
-| Judgment evaluation | Tests whether retrieved evidence improves actual model judgments under a fixed evidence budget | Llama / Qwen; frozen requests and facts; repeated calls; patient-level paired audits | 990-condition case-allocation experiment completed; independent prospective evaluation remains pending. See [findings](docs/case_allocation_judgment_findings.md). |
+| Judgment evaluation | Tests model choice, evidence budget and model screening against frozen engineering references | Local Ollama / Qwen; source-bound requests; paired comparisons; explicit failure and abstention counts | Earlier 990-condition allocation experiment preserved. New seven-group, 280-option comparison includes TP/TN/FP/FN and coverage-aware metrics; [latest results](docs/local_model_experiments.md). Independent clinical validation remains pending. |
+| Local evidence review | Displays saved model checks and verified PDF excerpts without changing the original PDF | FastAPI review service; PyMuPDF; original-text offsets; focused yellow highlights | Four evidence panels link only actually supplied originals. The service supports queue progress, saved decisions and `--read-only`; [review guide](docs/retrieval_model_judgment.md). |
 
 The two core modules support the following domain-specific facts and evidence requirements. Scope is defined by the [rulebook](configs/rules/austroads_commercial_v1.yaml) and [field contracts](schemas/team_field_contract.json).
 
@@ -82,6 +101,35 @@ The two core modules support the following domain-specific facts and evidence re
 | Diabetes | Evaluate documented diabetes facts and missing rule inputs with linked guideline requirements | Same pipeline with diabetes-specific fields, rules and scoped evidence |
 
 ## Measured progress
+
+### Current seven-group model comparison
+
+All groups use **PageIndex + RRF predicate navigation / Literal facets** and
+**Exact Top K only (legacy)**. Screened groups first select from the actual Top10
+candidates, then send only retained whole originals and the original case note to
+the same model. The reference labels never enter the model input. Rows are sorted
+by local model disk footprint, then evidence policy.
+
+| Model (local weight size) | Evidence | Valid / planned | Yes / No / insufficient | Failed | Reference matches / valid | Reference agreement |
+|---|---|---:|---:|---:|---:|---:|
+
+| Qwen3.5 9B Q4 (6.55 GB) | Top5 direct | 278 / 280 | 38 / 149 / 91 | 2 | 167 / 278 | 60.07% |
+| Qwen3.5 9B Q4 (6.55 GB) | Top10 screened | 280 / 280 | 43 / 143 / 94 | 0 | 177 / 280 | 63.21% |
+| Qwen3.5 9B Q8 (10.45 GB) | Top5 direct | 280 / 280 | 38 / 181 / 61 | 0 | 153 / 280 | 54.64% |
+| Qwen3.5 27B Q4 (17.48 GB) | Top5 direct | 280 / 280 | 49 / 90 / 141 | 0 | 184 / 280 | 65.71% |
+| Qwen3.6 27B Q8 (29.98 GB) | Top5 direct | 280 / 280 | 78 / 114 / 88 | 0 | 205 / 280 | 73.21% |
+| Qwen3.6 27B Q8 (29.98 GB) | Top10 direct | 279 / 280 | 71 / 109 / 99 | 1 | 198 / 279 | 70.97% |
+| Qwen3.6 27B Q8 (29.98 GB) | Top10 screened | 279 / 280 | 78 / 109 / 92 | 1 | 197 / 279 | 70.61% |
+
+Reference agreement above includes three labels (Yes, No and insufficient
+information) and uses each group's valid-result denominator. All-280 agreement,
+failed items, and the common **276-option** valid cohort are available in the
+report. In its binary tables, **No is positive**, reference-insufficient cases
+are excluded, and model abstentions/failures are reported separately with answer
+coverage; the common binary cohort contains **63 options**. The binary accuracy
+must not be substituted for all-280 three-label agreement.
+
+### Earlier retrieval and allocation studies
 
 These are **saved development-experiment results**, not a new benchmark run or clinical accuracy estimates. The reviewed-corpus study uses **88 originals, 33 previously observed cases and 77 module queries**; coverage is scored on **45 source-labeled scopes**. The other 32 queries have no invented recall scores. [Protocol and definitions](docs/scope88_retrieval_optimization.md).
 
@@ -135,6 +183,31 @@ The default workflow uses deterministic source-grounded fact extraction and rule
 See [Collaboration integration](docs/collaboration_integration.md) for the merged Red Flag boundary, retained local workflow, and compatibility details.
 
 ## Getting started
+
+For macOS / Apple Silicon, run from the project root:
+
+```bash
+bash scripts/bootstrap_macos.sh
+bash scripts/start_workspace.sh                 # integrated application, port 8000
+.venv/bin/python -m tools.serve_retrieval_judgments --output .runtime/review-macos --read-only
+```
+
+The read-only review service runs on port 8781. Open
+`http://127.0.0.1:8781/refinement/judgment_statistics_280/index.html#seven-overview`
+for the comparison. The saved statistics HTML also works offline after downloading
+the repository; GitHub renders its source rather than running the application.
+Interactive highlighted PDF links require the local review service and saved
+records; [restore the published Top5 audit snapshot](docs/local_model_experiments.md#audit-records-and-reproduction)
+if using a fresh checkout. Remove `--read-only` only when intentionally submitting
+or resuming local inference. Ollama model weights are installed separately.
+
+The integrated application's `configs/workflow.yaml` retains its Qwen3 14B
+configuration. The research review panel separately supports Qwen3.5 9B Q4/Q8,
+Qwen3.5 27B Q4 and Qwen3.6 27B Q8; selecting a research model does not switch the
+clinical workflow's default configuration. See the [Mac guide](docs/macos_setup.md).
+
+Windows setup:
+
 
 On Windows, a fresh clone can be installed and started with:
 
@@ -225,7 +298,7 @@ The [applicability-first comparison](docs/applicability_comparison.md) imports t
 
 Each run includes the original input, structured facts, category facts, rule results, the scoped RAG input, evidence pack, model extraction and semantic-review audits, clinician checklist, HTML/Markdown reports and a fingerprinted run manifest.
 
-Product documentation, labels, accessibility text, generated summaries and model commentary are English. Original evidence is never silently translated or rewritten. The supplied case inputs and guideline are English; historical non-English screenshots and superseded outputs are preserved outside the active project.
+The integrated product interface, accessibility text and model commentary are English. The Mac setup guide and local experiment statistics are intentionally Chinese; source evidence is retained in its original language. Original evidence is never silently translated or rewritten. The supplied case inputs and guideline are English; historical non-English screenshots and superseded outputs are preserved outside the active project.
 
 All 30 demonstration records are explicitly synthetic. OCR, institutional access controls, formal electronic sign-off and production integration require further implementation; see [deployment boundaries](docs/deployment.md).
 

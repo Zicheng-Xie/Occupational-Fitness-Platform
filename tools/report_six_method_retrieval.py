@@ -18,6 +18,7 @@ from occupational_fitness_rag.evaluation.graph_contract import (
     validate_records,
     verify_index,
 )
+from occupational_fitness_rag.platform_support import environment_python
 from occupational_fitness_rag.provenance import write_json
 
 METHODS = ("vector", "bm25", "hybrid", "graph_local", "lightrag", "graphrag")
@@ -110,7 +111,7 @@ def audit_indexes(root, graph_dir, corpus):
         else:
             code = ("import pandas as p,json,sys; from pathlib import Path; w=Path(sys.argv[1]);"
                     "print(json.dumps({n:len(p.read_parquet(w/(n+'.parquet'))) for n in ('entities','relationships')}))")
-            size = json.loads(subprocess.check_output([str(root / ".runtime/graphrag/Scripts/python.exe"),
+            size = json.loads(subprocess.check_output([str(environment_python(root / ".runtime/graphrag")),
                                                        "-X", "utf8", "-c", code, str(work / "output")], text=True))
         records.append({"method": method, "module": module, "original_sources": len(mapped),
                         "text_unit_mappings": len(mapping), **size,

@@ -91,7 +91,16 @@ def process_identity(pid):
     except ProcessLookupError:
         return None
     stat = Path(f"/proc/{pid}/stat")
-    started = stat.read_text().rsplit(")", 1)[1].split()[19] if stat.exists() else None
+    if stat.exists():
+        started = stat.read_text().rsplit(")", 1)[1].split()[19]
+    else:
+        # macOS has no /proc filesystem. Preserve process identity across PID reuse.
+        import psutil
+
+        try:
+            started = psutil.Process(pid).create_time()
+        except psutil.NoSuchProcess:
+            return None
     return {"pid": pid, "creation_time": started}
 
 

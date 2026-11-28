@@ -8,6 +8,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from occupational_fitness_rag.platform_support import environment_python
 from tools.complex_ten_contract import DEFAULT, ROOT, digest, pin, read, rows, verify, write_json
 from tools.run_external_graph_retrieval import AuditProxy
 
@@ -61,7 +62,7 @@ def rerun(parent=DEFAULT):
                 "TIKTOKEN_CACHE_DIR": str(ROOT / ".runtime/tokenizers"),
             }
             command = [
-                str(ROOT / ".runtime/lightrag/Scripts/python.exe"),
+                str(environment_python(ROOT / ".runtime/lightrag")),
                 "-X",
                 "utf8",
                 "-m",

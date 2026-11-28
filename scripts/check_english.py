@@ -10,8 +10,42 @@ import pymupdf
 from occupational_fitness_rag.provenance import write_json
 
 ROOT = Path(__file__).resolve().parents[1]
-EXCLUDED = {".venv", ".git", ".pytest_cache", ".ruff_cache", "__pycache__", "indexes", "tmp"}
+EXCLUDED = {
+    ".venv",
+    ".runtime",
+    ".git",
+    ".pytest_cache",
+    ".ruff_cache",
+    "__pycache__",
+    "indexes",
+    "tmp",
+}
 CJK = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U0002fa1f]")
+
+# Owner-requested Chinese setup documentation and research displays.
+LOCALIZED_FILES = {
+    "docs/macos_setup.md",
+    "tools/templates/six_experiment_extension.html",
+    "tools/run_top10_screening.py",
+    "tools/report_six_local_experiments.py",
+    "tools/run_small_models_top10.py",
+    "tools/templates/local_judgment_statistics.html",
+    "tools/retry_top10_selection_indices.py",
+    "tools/report_local_model_comparison.py",
+    "tools/templates/three_model_comparison_extension.html",
+    "tools/report_three_local_models.py",
+    "tools/templates/four_model_comparison_extension.html",
+    "tools/report_local_judgment_statistics.py",
+    "tools/resume_top10_screening.py",
+    "tools/templates/model_comparison_extension.html",
+    "tools/report_four_local_models.py",
+    "tools/report_seven_local_experiments.py",
+}
+LOCALIZED_PREFIXES = (
+    "outputs/experiments/complex_234_refinement_20261029/judgment_statistics_280/",
+    "outputs/experiments/complex_234_refinement_20261029/top10_screening/",
+    "outputs/experiments/complex_234_refinement_20261029/top10_small_models/",
+)
 
 
 def inspect(root):
@@ -20,7 +54,11 @@ def inspect(root):
         relative = path.relative_to(root)
         if not path.is_file() or set(relative.parts) & EXCLUDED:
             continue
-        if relative.as_posix() == "outputs/evaluation/english_language_check.json":
+        if (
+            relative.as_posix() == "outputs/evaluation/english_language_check.json"
+            or relative.as_posix() in LOCALIZED_FILES
+            or relative.as_posix().startswith(LOCALIZED_PREFIXES)
+        ):
             continue
         if CJK.search(relative.as_posix()):
             issues.append({"path": relative.as_posix(), "reason": "non_english_filename"})
@@ -54,7 +92,7 @@ def inspect(root):
         "pdf_documents_checked": pdfs,
         "html_documents_checked": html_documents,
         "violations": issues,
-        "scope": "Active UTF-8 product files, decoded JSON, filenames and PDF text. Runtime dependencies and caches are excluded.",
+        "scope": "Active UTF-8 product files, decoded JSON, filenames and PDF text. Runtime caches and explicitly localized Mac/research artifacts are excluded.",
     }
 
 

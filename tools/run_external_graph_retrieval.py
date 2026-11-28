@@ -11,6 +11,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import threading
 from collections import Counter
 from datetime import datetime, timezone
@@ -32,6 +33,7 @@ from occupational_fitness_rag.evaluation.graph_contract import (
     verify_index,
     verify_runtime,
 )
+from occupational_fitness_rag.platform_support import environment_python
 from occupational_fitness_rag.provenance import write_json
 
 METHODS = ("lightrag", "graphrag")
@@ -47,7 +49,11 @@ def runtime_environment(python, method, root):
     package, version = expected_version[method]
     if actual.get(package) != version or not env["python"].startswith("3.12."):
         raise ValueError("External framework package/Python version differs")
-    lock = root / f"configs/experiments/{method}.lock.txt"
+    lock = root / (
+        f"requirements/macos/{method}.lock.txt"
+        if sys.platform == "darwin"
+        else f"configs/experiments/{method}.lock.txt"
+    )
     for line in lock.read_text(encoding="utf-8").splitlines():
         if "==" in line and not line.startswith("#"):
             name, expected = line.split("==", 1)
@@ -179,7 +185,7 @@ def run(config_path, resume=False, selected_modules=None, selected_methods=None)
             raise ValueError("Tokenizer vocabulary differs from its official hash")
     worker = root / "src/occupational_fitness_rag/evaluation/graph_worker.py"
     contract_source = worker.with_name("graph_contract.py")
-    environments = {method: runtime_environment(root / f".runtime/{method}/Scripts/python.exe", method, root)
+    environments = {method: runtime_environment(environment_python(root / ".runtime" / method), method, root)
                     for method in METHODS}
     data = {"config": config, "preparation": pins, "baseline_audit": baseline,
             "worker_sha256": file_hash(worker), "contract_sha256": file_hash(contract_source),
@@ -243,7 +249,7 @@ def run(config_path, resume=False, selected_modules=None, selected_methods=None)
                     started = perf_counter()
                     try:
                         with (output / "logs" / f"{method}-{module}.log").open("a", encoding="utf-8") as log:
-                            subprocess.run([str(root / f".runtime/{method}/Scripts/python.exe"), "-X", "utf8", str(worker),
+                            subprocess.run([str(environment_python(root / ".runtime" / method)), "-X", "utf8", str(worker),
                                             "--method", method, "--request", str(request_path), "--response", str(response_path)],
                                            stdout=log, stderr=log, check=True, timeout=config["worker_timeout_seconds"])
                     except Exception as exc:

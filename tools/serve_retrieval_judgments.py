@@ -14,16 +14,18 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from html import escape
 from pathlib import Path
-from time import perf_counter
+from time import monotonic, perf_counter
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel, ConfigDict
 
 from occupational_fitness_rag.evaluation import retrieval_judgment as judge
 from occupational_fitness_rag.evaluation.passage_comparison import local_get
+from occupational_fitness_rag.reporting.pdf_evidence import highlighted_pdf, render_evidence_page
 from tools.complex_ten_contract import ROOT, digest, pin, read, write_json
 
 DEFAULT = ROOT / "outputs/experiments/retrieval_judgments_20261103"
@@ -32,7 +34,7 @@ REPORTS = {
     "refinement": ROOT / "outputs/experiments/complex_234_refinement_20261029",
 }
 ASSETS = ROOT / "src/occupational_fitness_rag/web/static"
-MODELS = ("llama3:8b", "qwen3.5:4b-q4_K_M")
+MODELS = (judge.PREFERRED_MODEL, "qwen3.5:9b-q4_K_M", "qwen3.5:9b-q8_0", "qwen3.5:27b-q4_K_M", "llama3:8b", "qwen3.5:4b-q4_K_M")
 SERVICE_NAME = "occupational-fitness-evidence-review"
 
 
@@ -42,7 +44,7 @@ class Condition(BaseModel):
     query_id: str
     method: str
     top_k: int = 5
-    model: str = MODELS[0]
+    model: str = "llama3:8b"
     evidence_mode: str = "strict_topk"
 
 
@@ -67,7 +69,8 @@ def dataset(directory):
 
 
 class ReviewService:
-    def __init__(self, output=DEFAULT, reports=None, endpoint="http://127.0.0.1:11434"):
+    def __init__(self, output=DEFAULT, reports=None, endpoint="http://127.0.0.1:11434", read_only=False):
+        self.read_only = read_only
         self.output = Path(output)
         self.reports = reports or REPORTS
         self.datasets = {name: dataset(path) for name, path in self.reports.items()}
@@ -75,7 +78,9 @@ class ReviewService:
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="local-fitness-review")
         self.lock = threading.Lock()
         self.jobs = {}
+        self.futures = {}
         self.models = None
+        self.inventory_refresh_after = 0
         self.counters = {}
         self.output.mkdir(parents=True, exist_ok=True)
         self.owner = (self.output / "owner.lock").open("a+b")
@@ -91,7 +96,7 @@ class ReviewService:
             import fcntl
             fcntl.flock(self.owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
         manifest = {
-            "protocol": judge.PROTOCOL, "production_change": False,
+            "protocol": judge.PAIRED_PROTOCOL, "production_change": False,
             "reports": {k: v["report_sha256"] for k, v in self.datasets.items()},
             "implementation": {name: pin(ROOT / name) for name in (
                 "src/occupational_fitness_rag/evaluation/retrieval_judgment.py",
@@ -108,24 +113,78 @@ class ReviewService:
         self.cache_index = read(self.cache_index_path) if self.cache_index_path.exists() else {}
         write_json(self.output / "manifests" / (digest(manifest) + ".json"), manifest)
         write_json(self.output / "manifest.json", manifest)
+        pending = [r for r in self.records()
+                   if r["status"] in {"queued", "running", "repairing"}
+                   and r.get("protocol") == judge.review_protocol(r["payload"])]
+        with self.lock:
+            for record in sorted([] if self.read_only else pending, key=lambda r: (
+                r.get("queue_priority") != "selected", r.get("submitted_at", "")
+            )):
+                if record["status"] != "queued":
+                    snapshot = self.output / "interrupted" / (record["id"] + "-" + uuid4().hex + ".json")
+                    write_json(snapshot, record)
+                    record["interrupted_record"] = str(snapshot.relative_to(self.output))
+                    record["status"] = "queued"
+                    write_json(self.output / "records" / (record["id"] + ".json"), record)
+                self.jobs[record["id"]] = record
+                self.enqueue(record["id"])
+
+    def enqueue(self, identity, priority=False):
+        """Called under the service lock; promote selected work before pending batch calls."""
+        current = self.futures.get(identity)
+        if current and current.running():
+            return
+        if not priority:
+            if current is None or current.done():
+                self.futures[identity] = self.pool.submit(self.execute, identity)
+            return
+        cancelled = [key for key, future in self.futures.items() if future.cancel()]
+        for key in cancelled:
+            self.futures.pop(key)
+        for key in [identity] + [key for key in cancelled if key != identity]:
+            self.futures[key] = self.pool.submit(self.execute, key)
+
+    def describe(self, record):
+        """Return live queue metadata without rewriting the saved observation."""
+        pending = [key for key, f in self.futures.items() if not f.done() and not f.cancelled()]
+        active = next((self.jobs[key] for key in pending if self.futures[key].running()), None)
+        return {**record,
+                "queue_position": pending.index(record["id"]) + 1 if record["id"] in pending else None,
+                "queue_size": len(pending),
+                "active_review": {k: active[k] for k in ("id", "case_id", "condition", "status")} if active else None}
 
     def inventory(self):
-        if self.models is None:
+        if self.models is None or (
+            judge.PREFERRED_MODEL not in self.models
+            and self.inventory_refresh_after and monotonic() >= self.inventory_refresh_after
+        ):
             tags = local_get(self.endpoint, "/api/tags")
-            self.models = {m["name"]: m for m in tags["models"] if m["name"] in MODELS}
-            for name, model in self.models.items():
+            installed = {}
+            for model in tags["models"]:
+                name = model["name"]
+                if name not in MODELS:
+                    continue
+                cached = (self.models or {}).get(name)
+                if cached and cached["digest"] == model["digest"]:
+                    installed[name] = cached
+                    continue
                 info = judge.local_post(self.endpoint, "/api/show", {"model": name,
                                         "verbose": name.startswith("llama3:")})["model_info"]
                 limits = [v for k, v in info.items() if k.endswith(".context_length")]
                 if not limits:
                     raise ValueError("Installed model lacks native context metadata")
                 model["review_context"] = min(min(limits), 8192 if name.startswith("llama3:")
-                                               else 32768)
+                                               else 36864)
                 if name.startswith("llama3:"):
                     self.counters[name] = judge.llama_token_counter(info)
+                installed[name] = model
+            self.models = installed
+            self.inventory_refresh_after = monotonic() + 30
         return self.models
 
-    def submit(self, condition, retry_of=None):
+    def submit(self, condition, retry_of=None, priority=False):
+        if self.read_only:
+            raise ValueError("Tasks paused: review service is read-only")
         c = condition.model_dump()
         if c["dataset"] not in self.datasets or c["model"] not in MODELS:
             raise ValueError("Unknown report or model")
@@ -156,8 +215,13 @@ class ReviewService:
             saved = self.jobs.get(identity) or (read(target) if target.exists() else None)
             if saved and (saved["status"] in {"queued", "running", "repairing", "completed", "requires_review", "blocked_context"}
                           or (saved["status"] == "failed" and retry_of is None)):
+                resume = identity not in self.jobs and saved["status"] in {"queued", "running", "repairing"}
                 self.jobs[identity] = saved
-                return saved
+                if resume or (priority and saved["status"] == "queued"):
+                    saved["queue_priority"] = "selected" if priority else saved.get("queue_priority", "batch")
+                    write_json(target, saved)
+                    self.enqueue(identity, priority=priority)
+                return self.describe(saved)
             if retry_of:
                 identity = digest({"base_identity": base_identity, "retry_of": retry_of,
                                    "nonce": uuid4().hex})
@@ -179,16 +243,18 @@ class ReviewService:
                     return restored
             record = {
                 "id": identity, "condition": c, "case_id": q["case_id"],
-                "module": q["module"], "protocol": judge.PROTOCOL,
+                "module": q["module"], "protocol": judge.review_protocol(payload),
                 "model_digest": model["digest"], "report_sha256": d["report_sha256"],
                 "base_identity": base_identity, "retry_of": retry_of,
                 "submitted_at": datetime.now(timezone.utc).isoformat(),
-                "payload": payload, "payload_sha256": digest(payload), "request": request,
+                "payload": payload, "payload_sha256": digest(payload),
+                "request": request,
                 "implementation_identity": self.implementation_identity,
                 "judge_engine_sha256": self.engine_sha256,
                 "allocation": r.get("allocation", "Exact per-module ranking prefix"),
                 "module_query_ids": r.get("module_query_ids", [q["query_id"]]),
                 "status": "blocked_context" if error else "queued", "error": error,
+                "queue_priority": "selected" if priority else "batch",
                 "validation_note": "Quotation validity is distinct from clinical correctness",
             }
             self.jobs[identity] = record
@@ -196,8 +262,8 @@ class ReviewService:
             write_json(self.cache_index_path, self.cache_index)
             write_json(target, record)
             if not error:
-                self.pool.submit(self.execute, identity)
-            return dict(record)
+                self.enqueue(identity, priority=priority)
+            return self.describe(record)
 
     def retry(self, identity):
         if not re.fullmatch(r"[a-f0-9]{64}", identity):
@@ -214,6 +280,7 @@ class ReviewService:
         with self.lock:
             record = self.jobs[identity]
             record["status"] = "running"
+            record["started_at"] = datetime.now(timezone.utc).isoformat()
             write_json(self.output / "records" / (identity + ".json"), record)
         started = perf_counter()
         try:
@@ -238,7 +305,10 @@ class ReviewService:
                         record["request"]["options"]["num_ctx"],
                         record["request"]["options"]["num_predict"],
                         self.counters.get(record["condition"]["model"]),
-                        repair_feedback=exc.feedback())
+                        repair_feedback=(
+                            f"{exc}. Correct the response using the same supplied originals."
+                            if record["protocol"] == judge.PAIRED_PROTOCOL else exc.feedback()
+                        ))
                     with self.lock:
                         record["status"] = "repairing"
                         write_json(self.output / "records" / (identity + ".json"), record)
@@ -272,7 +342,7 @@ class ReviewService:
                 write_json(self.output / "records" / (identity + ".json"), record)
 
     def close(self):
-        self.pool.shutdown(wait=True)
+        self.pool.shutdown(wait=True, cancel_futures=True)
         self.owner.close()
 
     def records(self):
@@ -287,12 +357,12 @@ def compatible_records(records):
 
     selected = {}
     for r in records:
-        if r.get("protocol") != judge.PROTOCOL or not r.get("payload"):
+        if not r.get("payload") or r.get("protocol") != judge.review_protocol(r["payload"]):
             continue
         if r.get("payload_sha256") != digest(r["payload"]):
             continue
         request = r.get("request")
-        if request and (request.get("messages", [{}])[0].get("content") != judge.SYSTEM):
+        if request and (request.get("messages", [{}])[0].get("content") != judge.review_system(r["payload"])):
             continue
         current = dict(r)
         if r.get("result"):
@@ -318,7 +388,8 @@ def inject(html, name, records=(), implementation_identity=None,
         '<script id="fitness-review-cache" type="application/json">' + embedded + '</script>'
         '<script>window.fitnessReviewDataset=' + json.dumps(name) + ';</script>'
         '<script>window.fitnessReviewLiveOrigin=' + json.dumps(live_origin) + ';</script>'
-        '<script src="/review-assets/retrieval_judgment.js"></script>'
+        '<script src="/review-assets/retrieval_judgment.js?v=' +
+        pin(ASSETS / "retrieval_judgment.js")[:16] + '"></script>'
     )
     return html.replace("</body>", addition + "</body>")
 
@@ -330,6 +401,115 @@ def create_app(service):
         service.close()
 
     app = FastAPI(title="Occupational Fitness Evidence Review", lifespan=lifespan)
+
+    def evidence(identity, slot, check=None, reference=None):
+        if not re.fullmatch(r"[a-f0-9]{64}", identity):
+            raise HTTPException(400, "Invalid review identifier")
+        path = service.output / "records" / (identity + ".json")
+        if not path.is_file():
+            raise HTTPException(404, "The exact saved review is unavailable")
+        record = read(path)
+        payload = record["payload"]
+        if record.get("payload_sha256") != digest(payload):
+            raise HTTPException(409, "Saved evidence fingerprint differs")
+        sources = payload["guideline_evidence"]
+        if not 1 <= slot <= len(sources):
+            raise HTTPException(404, "This original was not supplied to the model")
+        source = sources[slot - 1]
+        dataset_name = record["condition"]["dataset"]
+        dataset_sources = service.datasets.get(dataset_name, {}).get("units", {})
+        unit = dataset_sources.get(source["source_id"])
+        if unit is None:
+            raise HTTPException(409, "The supplied original is unavailable")
+        checks = (record.get("result") or {}).get("checks", [])
+        if check is not None:
+            if not 1 <= check <= len(checks) or checks[check - 1]["source_slot"] != slot:
+                raise HTTPException(400, "This check does not cite the requested original")
+            checks = [checks[check - 1]]
+        else:
+            checks = [c for c in checks if c["source_slot"] == slot]
+        if reference is not None and not any(
+            link["from_source_id"] == source["source_id"] and link["section"] == reference
+            for link in payload["cross_reference_audit"]
+        ):
+            raise HTTPException(400, "This section reference is not in the supplied evidence")
+        try:
+            content, metadata = highlighted_pdf(
+                getattr(service, "pdf_path", ROOT / "data/knowledge/raw/ap_g56_22.pdf"),
+                source, unit, payload["nurse_note"], checks, reference,
+            )
+        except (ValueError, KeyError) as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return content, metadata, dataset_name
+
+    @app.get("/api/reviews/{identity}/evidence/{slot}/file.pdf")
+    def evidence_file(identity: str, slot: int, check: int | None = None,
+                      reference: str | None = None):
+        content, metadata, _ = evidence(identity, slot, check, reference)
+        return Response(content, media_type="application/pdf", headers={
+            "Content-Disposition": 'inline; filename="case-evidence.pdf"',
+            "Cache-Control": "private, no-store",
+            "X-Evidence-Highlighted": str(metadata["highlighted"]).lower(),
+        })
+
+    @app.get("/api/reviews/{identity}/evidence/{slot}/page.png")
+    def evidence_image(identity: str, slot: int, check: int | None = None,
+                       reference: str | None = None):
+        content, metadata, _ = evidence(identity, slot, check, reference)
+        return Response(render_evidence_page(content, metadata["pdf_page"]),
+                        media_type="image/png", headers={"Cache-Control": "private, no-store"})
+
+    @app.get("/api/reviews/{identity}/evidence/{slot}", response_class=HTMLResponse)
+    def evidence_reader(identity: str, slot: int, request: Request,
+                        check: int | None = None, reference: str | None = None):
+        _, metadata, dataset_name = evidence(identity, slot, check, reference)
+        pdf_url = str(request.url).split("?", 1)[0] + "/file.pdf"
+        if request.url.query:
+            pdf_url += "?" + request.url.query
+        image_url = pdf_url.replace("/file.pdf", "/page.png")
+        pdf_url += f'#page={metadata["pdf_page"]}&zoom=page-width'
+        original = f'/{dataset_name}/evidence_guide.pdf#page={metadata["pdf_page"]}'
+        snippets = "".join("<li>" + escape(item["text"]) + "</li>"
+                           for item in metadata["excerpts"])
+        state = (f'{len(metadata["excerpts"])} focused excerpt(s) highlighted'
+                 if snippets else "Original page · no sufficiently specific text match")
+        return HTMLResponse(f'''<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Guideline evidence</title>
+<style>body{{margin:0;background:#edf1f5;color:#20364a;font:14px/1.5 system-ui,sans-serif}}
+header{{background:white;border-bottom:1px solid #d9e1e8;padding:16px 24px}}
+.toolbar{{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}}
+h1{{font-size:19px;margin:0 0 5px}}.meta{{color:#65798a;font-size:12px}}
+.badge{{display:inline-block;background:#fff1ad;border:1px solid #ebce60;border-radius:20px;
+padding:4px 12px;margin-top:10px;color:#665112;font-weight:600}}
+a{{color:#215c79;text-decoration:none}}nav{{display:flex;gap:18px;align-items:center}}a:hover{{text-decoration:underline}}
+details{{max-width:1100px;margin:10px 0 0}}summary{{cursor:pointer;color:#506b80}}
+li{{margin:8px 0;white-space:pre-wrap}}.page-scroll{{height:calc(100vh - 190px);overflow:auto;
+padding:24px;box-sizing:border-box}}#page-image{{display:block;margin:auto;box-shadow:0 3px 20px #20364a1c;
+background:white}}.note{{font-size:12px;color:#65798a;margin:8px 0 0}}
+button{{border:1px solid #ccd7e0;border-radius:5px;background:white;color:#274e68;padding:5px 10px;
+cursor:pointer;font:inherit}}button:hover{{background:#f3f6f9}}button:focus-visible{{outline:2px solid #356e91}}
+.zoom{{display:flex;gap:8px;align-items:center}}#zoom-value{{font-size:12px;min-width:38px;text-align:center}}
+</style></head><body><header><div class="toolbar"><div>
+<h1>Section {escape(str(metadata["section"]))} · PDF page {metadata["pdf_page"]}</h1>
+<div class="meta">{escape(metadata["source_id"])} · Printed page {metadata["printed_page"]}</div>
+</div><nav><span class="zoom"><button id="zoom-out" aria-label="Zoom out">−</button>
+<span id="zoom-value">100%</span><button id="zoom-in" aria-label="Zoom in">+</button></span>
+<a href="{escape(pdf_url, quote=True)}" target="_blank" rel="noopener">Open PDF</a>
+<a href="{escape(original, quote=True)}" target="_blank" rel="noopener">Unmarked original</a></nav></div>
+<span class="badge">{state}</span>
+{('<details><summary>Read highlighted wording</summary><ul>' + snippets + '</ul></details>') if snippets else ''}
+<p class="note">Yellow marks locate wording matched to this case and check. Read its conditions in the full page context.</p>
+</header><main class="page-scroll"><img id="page-image"
+alt="Original guideline PDF page {metadata["pdf_page"]} with focused yellow highlights"
+src="{escape(image_url, quote=True)}"></main><script>
+const image=document.getElementById('page-image'), pane=document.querySelector('.page-scroll');
+let zoom=1;
+function resize(){{image.style.width=Math.round(Math.min(pane.clientWidth-48,1100)*zoom)+'px';
+document.getElementById('zoom-value').textContent=Math.round(zoom*100)+'%';}}
+document.getElementById('zoom-in').onclick=()=>{{zoom=Math.min(2,zoom+0.25);resize();}};
+document.getElementById('zoom-out').onclick=()=>{{zoom=Math.max(0.75,zoom-0.25);resize();}};
+window.addEventListener('resize',resize);resize();
+</script></body></html>''', headers={"Cache-Control": "no-store"})
 
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request):
@@ -347,24 +527,27 @@ def create_app(service):
 
     @app.get("/review-assets/retrieval_judgment.js")
     def asset():
-        return FileResponse(ASSETS / "retrieval_judgment.js", media_type="text/javascript")
+        return FileResponse(ASSETS / "retrieval_judgment.js", media_type="text/javascript",
+                            headers={"Cache-Control": "no-store"})
 
     @app.get("/api/review-models")
     def models():
         try:
             return {"service": SERVICE_NAME, "models": list(service.inventory()),
-                    "protocol": judge.PROTOCOL}
+                    "protocol": judge.PAIRED_PROTOCOL}
         except Exception as exc:
             raise HTTPException(503, detail=str(exc)) from exc
 
     @app.post("/api/reviews")
-    def submit(condition: Condition, request: Request):
+    def submit(condition: Condition, request: Request, priority: str = "selected"):
         # No remote origins, arbitrary Ollama URLs or client-provided evidence.
         origin = request.headers.get("origin")
         if origin and origin != str(request.base_url).rstrip("/"):
             raise HTTPException(403, detail="Same-origin requests required")
         try:
-            return service.submit(condition)
+            if priority not in {"selected", "batch"}:
+                raise ValueError("Unknown queue priority")
+            return service.submit(condition, priority=priority == "selected")
         except ValueError as exc:
             raise HTTPException(400, detail=str(exc)) from exc
         except Exception as exc:
@@ -378,7 +561,7 @@ def create_app(service):
         if not path.exists():
             raise HTTPException(404)
         with service.lock:
-            return dict(service.jobs[identity]) if identity in service.jobs else read(path)
+            return service.describe(service.jobs[identity] if identity in service.jobs else read(path))
 
     @app.post("/api/reviews/{identity}/retry")
     def retry(identity: str, request: Request):
@@ -437,18 +620,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8781)
     parser.add_argument("--output", type=Path, default=DEFAULT)
+    parser.add_argument("--read-only", action="store_true", help="View saved results without resuming or submitting inference")
     parser.add_argument("--batch", action="store_true")
     parser.add_argument("--case", action="append", default=[])
     parser.add_argument("--method", action="append", default=[])
     parser.add_argument("--dataset", choices=list(REPORTS), default="refinement")
     parser.add_argument("--model", choices=MODELS, default=MODELS[0])
-    parser.add_argument("--top-k", type=int, choices=[5, 10], default=5)
-    parser.add_argument("--evidence-mode", choices=["strict_topk", "explicit_references"],
-                        default="strict_topk")
+    parser.add_argument("--top-k", type=int, choices=[5, 10], default=10)
+    parser.add_argument("--evidence-mode",
+                        choices=[judge.PAIRED_MODE, "strict_topk", "explicit_references"])
     parser.add_argument("--export", type=Path)
     args = parser.parse_args()
-    service = ReviewService(args.output)
+    service = ReviewService(args.output, read_only=args.read_only)
     if args.batch:
+        mode = args.evidence_mode or (judge.PAIRED_MODE if args.top_k == 10 else "strict_topk")
         try:
             for (qid, method), row in service.datasets[args.dataset]["rankings"].items():
                 if args.case and row["case_id"] not in args.case:
@@ -457,7 +642,7 @@ def main():
                     continue
                 job = service.submit(Condition(dataset=args.dataset, query_id=qid,
                     method=method, top_k=args.top_k, model=args.model,
-                    evidence_mode=args.evidence_mode))
+                    evidence_mode=mode))
                 print(json.dumps({"id": job["id"], "case": row["case_id"],
                                   "method": method, "status": job["status"]}), flush=True)
             service.pool.shutdown(wait=True)

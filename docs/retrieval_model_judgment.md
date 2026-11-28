@@ -15,8 +15,15 @@ Set-Location 'E:\code\Occupational-Fitness-Platform'
 - Refinements: <http://127.0.0.1:8781/refinement/index.html>
 - All ten original methods: <http://127.0.0.1:8781/ten-methods/index.html>
 
-Select a case/module, method/variant, Top 5 or Top 10 and installed local model.
-The panel automatically queues the selected condition. Calls are serialized.
+On macOS, run `bash scripts/start_retrieval_review.sh` from the project root.
+The panel defaults to **Sentence-paired Top 10** and prefers
+`qwen3.6:27b-q8_0` when installed (`ollama pull qwen3.6:27b-q8_0`).
+Select the case/module and method, then click **Assess selected evidence**.
+Automatic assessment can be enabled in the panel. Calls are serialized.
+Single selected assessments take priority over pending batch calls after the
+current call finishes. The panel shows queue position, elapsed waiting time
+and the active case/model. Pending records resume when the local service
+restarts, and interrupted records retain a snapshot of their prior execution.
 "Assess all methods for this scope" queues the same case/module for all methods
 shown in that report. The panel presents saved reviews for an identical request.
 The server must remain running for new model calls; opening a file URL alone
@@ -38,7 +45,27 @@ text, source IDs, section and PDF page. It does not use engineering reference
 answers, expected source IDs, rule outcomes or retrieval scores. A module-specific
 review does not establish clearance for unassessed diseases or the whole patient.
 
-The output includes `fitness` (`yes`, `no`, `undetermined`), a more precise outcome,
+Sentence-paired Top 10 uses the restored `sentence_paired_top10_screen_v5`
+protocol. The first five exact patient sentences carry rank pairs 1–2, 3–4,
+5–6, 7–8 and 9–10 as navigation aids. Further sentences are retained too.
+Every sentence and all ten complete PDF originals are supplied together in one
+assessment request. The model can cite any applicable supplied original;
+rank pairs do not establish relevance. There is no preliminary model alignment
+call or incomplete-alignment gate. Conditions with fewer than ten actual
+originals remain unavailable. PDF citations highlight the model-selected clause.
+
+The binary screen returns `yes` if the evidence supports fitness for the
+selected scope and `no` if it does not support clearance. The reason distinguishes
+a supported restriction from missing information. For numeric criteria, the
+reason states the patient measurement, units, guideline threshold or interval
+and how the value compares. For qualitative criteria, it states the relevant
+patient observations and requirements. A check cites a patient sentence and
+a numbered, verbatim excerpt from one original. When a table explicitly
+labels a conditional pathway, a gap in that pathway needs a separate check
+explaining what prevents unconditional clearance. The viewer highlights the excerpt
+on the source PDF page when it can locate the text. The screen is provisional.
+
+The legacy mode retains `fitness` (`yes`, `no`, `undetermined`), a more precise outcome,
 one or two explanation paragraphs, decisive missing information and concise
 evidence-to-patient checks. Each check selects a supplied source slot and an
 original patient paragraph. The application resolves their complete verbatim
@@ -57,7 +84,7 @@ originals per disease. The input panel lists every supplied passage.
 
 ## Cross-chapter dependencies
 
-`strict_topk` never adds evidence. Explicit section links missing from the Top K
+`paired_top10` and `strict_topk` never add evidence. Explicit section links missing from the Top K
 or frozen corpus are displayed in the dependency audit. `explicit_references`
 is a separate experimental condition: follow frozen explicit section links for
 at most two hops and at most twenty total whole originals. Targets can cross
@@ -145,3 +172,13 @@ surface model inconsistencies; they are not a labelled fitness-accuracy estimate
 
 Tokenizer segmentation reference:
 <https://github.com/meta-llama/llama3/blob/main/llama/tokenizer.py>.
+
+
+## Latest saved experiment comparison
+
+The seven-group saved comparison, its three-label agreement, binary coverage and
+confusion metrics, and portable audit snapshot are documented in
+[local model experiments](local_model_experiments.md). Use
+`python -m tools.serve_retrieval_judgments --output .runtime/review-macos --read-only`
+to view saved decisions without restarting pending inference. These Top5/Top10
+legacy experiments are separate from the sentence-paired navigation protocol.

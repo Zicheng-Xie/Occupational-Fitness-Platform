@@ -1,143 +1,50 @@
 <h1 align="center">Occupational Fitness Platform</h1>
-
-<p align="center"><strong>From clinical notes to source-linked judgments.</strong></p>
-<p align="center">Grounded facts · Deterministic rules · Guideline RAG · Local model review</p>
+<p align="center"><strong>Clinical-guideline RAG with an evidence trail you can inspect.</strong></p>
+<p align="center">Patient facts → original guideline passages → local model reasoning → traceable drafts</p>
 
 <p align="center">
-  <img alt="Python 3.11 and newer" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" />
-  <img alt="FastAPI local workspace" src="https://img.shields.io/badge/FastAPI-Local_API-009688?style=flat-square&amp;logo=fastapi&amp;logoColor=white" />
-  <img alt="Ollama local inference" src="https://img.shields.io/badge/Ollama-Local_inference-253748?style=flat-square" />
-  <img alt="Austroads AP-G56-22 guideline baseline" src="https://img.shields.io/badge/Austroads-AP--G56--22-D2A84A?style=flat-square" />
-  <img alt="Version 0.7.1" src="https://img.shields.io/badge/Version-0.7.1-586B83?style=flat-square" />
+  <a href="docs/macos_setup.md"><img alt="Python 3.11 or newer" src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" /></a>
+  <a href="src/occupational_fitness_rag/web/"><img alt="FastAPI workspace" src="https://img.shields.io/badge/FastAPI-Workspace-009688?style=flat-square&amp;logo=fastapi&amp;logoColor=white" /></a>
+  <a href="docs/retrieval_model_judgment.md"><img alt="Ollama local models" src="https://img.shields.io/badge/Ollama-Local_models-283A4E?style=flat-square" /></a>
+  <a href="data/knowledge/raw/ap_g56_22.pdf"><img alt="Austroads AP-G56-22" src="https://img.shields.io/badge/Austroads-AP--G56--22-B48B36?style=flat-square" /></a>
 </p>
-
 <p align="center">
-  <a href="#what-you-can-inspect">Capabilities</a> ·
+  <a href="#start-here"><strong>Quick start</strong></a> ·
+  <a href="#see-it-in-action"><strong>See it in action</strong></a> ·
   <a href="#architecture">Architecture</a> ·
-  <a href="#model-experiments">Results</a> ·
-  <a href="#quick-start">Quick start</a> ·
+  <a href="#experiments">Experiments</a> ·
   <a href="#documentation">Documentation</a>
 </p>
 
-![Local-first workflow: grounded case facts, Red Flag rules, guideline lookup, local-model review and source-linked draft reports.](docs/assets/readme-overview.svg)
+![Evidence you can trace. Reasoning you can inspect. Local clinical-guideline RAG with focused PDF citations.](docs/assets/readme-overview.svg)
 
-A local-first assessment workspace for occupational-health teams and commercial-driver reviews. It connects each case to **typed patient facts, executable rules, original guideline passages and inspectable model reasoning**—including the exact PDF sentences behind a saved check.
+A local-first workbench for commercial-driver fitness reviews. Connect a clinical note to **source-grounded facts, deterministic Red Flag rules, retrieved guideline originals and a reviewable model proposal**. Open a citation to inspect the relevant PDF sentences in their original page context.
 
-The integrated application includes clinical PDF forms and a browser workspace. A separate research layer compares retrieval strategies, local models and evidence-selection policies on frozen synthetic cases.
+The repository combines an integrated clinical workspace with a separate evaluation layer for retrieval, model selection and evidence screening.
 
-| Assessment scope | Retrieval research | Local-model comparison | Saved demonstrations |
-|:---:|:---:|:---:|:---:|
-| **5 domains** | **10 routes** | **7 experiment conditions** | **30 report bundles** |
-| Hearing · vision · hypertension · blackout · diabetes | Vector · lexical · hybrid · graph · tree navigation | Four model variants · Top5 / Top10 · screening | HTML · Markdown · JSON · evidence links |
+<p align="center"><strong>5 assessment domains</strong> &nbsp; / &nbsp; <strong>10 experimental retrieval routes</strong> &nbsp; / &nbsp; <strong>4 local model variants</strong> &nbsp; / &nbsp; <strong>7 saved experiment conditions</strong></p>
 
-> **Research preview · clinical review pending.** Rule outcomes and model proposals remain distinct, reviewable artifacts. Experimental scores measure agreement with authored engineering references; independent clinical validation remains pending.
+> **Research preview.** Reports are drafts for clinician review. Experimental results use frozen engineering reference labels; independent clinical validation remains pending.
 
-## What you can inspect
+## Start here
 
-- **A conclusion with its evidence chain.** Follow a patient quotation to the applied rule, retrieved original, PDF section and page. [Workflow & contracts →](docs/contracts.md)
-- **Focused yellow PDF highlights.** Open the cited page with selected original sentences highlighted within verified source bounds. Original PDF bytes are preserved. [Highlighting implementation →](docs/pdf_evidence_highlights.md)
-- **Evidence selection before judgment.** Inspect each Top10 candidate's keep/remove decision, reason and source identity, then the same model's judgment over the retained complete originals. [Experiment protocol →](docs/local_model_experiments.md)
-- **Model and evidence-budget trade-offs.** Compare model footprint, Yes/No/insufficient distributions, reference agreement, paired outcomes and confusion metrics. [Seven-condition report →](outputs/experiments/complex_234_refinement_20261029/judgment_statistics_280/index.html#seven-overview)
-- **Clinical forms and saved reviews.** Read the supplied AFTD clinical-record PDF, prepare an editable fitness report, and reopen saved model decisions through the local workspace. [Team integration →](docs/team_integration.md)
+**Explore first, run when ready.** Download the repository to open the [30 saved demonstration bundles](outputs/index.html) or [seven-condition comparison](outputs/experiments/complex_234_refinement_20261029/judgment_statistics_280/index.html#seven-overview). Saved HTML works without Ollama. GitHub displays its source; download the files to view the interface.
 
-## Architecture
-
-The application separates **grounded intake and rule evaluation** from **guideline retrieval and model review**. Exact-source binding and scoped semantic retrieval share the same original-source catalogue; reports retain the rule result, evidence and model proposal for inspection.
-
-| Layer | Engineering mechanism | Implementation |
-|---|---|---|
-| **Grounded intake** | Text / Markdown / text-layer PDF intake; quotations, offsets, typed facts, conflicts and missing values | [`case_intake/`](src/occupational_fitness_rag/case_intake/) · Pydantic · PyMuPDF |
-| **Rule evaluation** | Versioned YAML predicates, five-domain applicability and deterministic Red Flag outcomes | [`rules/`](src/occupational_fitness_rag/rules/) · [`red_flag.py`](src/occupational_fitness_rag/red_flag.py) |
-| **Evidence retrieval** | Exact source binding; Chroma embeddings; BM25 / RRF; separate graph and tree experiments | [`retrieval/`](src/occupational_fitness_rag/retrieval/) · [`indexing/`](src/occupational_fitness_rag/indexing/) |
-| **Local model review** | Original case + supplied evidence; source-bound checks; serialized calls; saved requests, responses and failures | [`retrieval_judgment.py`](src/occupational_fitness_rag/evaluation/retrieval_judgment.py) · Ollama |
-| **Evidence reader** | Verified PDF rectangles, excerpt offsets, per-line annotations, zoomable page rendering | [`pdf_evidence.py`](src/occupational_fitness_rag/reporting/pdf_evidence.py) · PyMuPDF |
-| **Workspace & provenance** | FastAPI job orchestration, clinical forms, SHA-256 fingerprints and immutable run bundles | [`web/`](src/occupational_fitness_rag/web/) · [`pipeline/`](src/occupational_fitness_rag/pipeline/) · [`provenance.py`](src/occupational_fitness_rag/provenance.py) |
-
-<details>
-<summary><strong>Expand the full implementation map</strong></summary>
-
-![Two-module engineering map, including optional model stages, rule evaluation, evidence lookup and draft reporting.](docs/assets/platform-architecture.svg)
-
-[Full-size diagram](docs/assets/platform-architecture.svg) · [Architecture notes](docs/architecture.md) · [Clinical PDF integration](docs/team_integration.md)
-
-The map includes optional extraction and semantic-review stages. The integrated `configs/workflow.yaml` profile uses deterministic intake and evidence-mode selection, followed by a Qwen3 14B evidence-judgment call when evidence is available. The research review panel has its own model selection and protocols.
-
-</details>
-
-## Model experiments
-
-**200 synthetic cases → 280 evaluation options → seven saved conditions.** The options comprise 240 single-domain reviews and 40 whole-case reviews, drawn from 40 scenario families. They are correlated evaluation scopes, rather than 280 independent patients.
-
-All seven conditions use **PageIndex + RRF predicate navigation / Literal facets** with **Exact Top K only (legacy)**. Screened conditions first select from the actual Top10 candidates, then send the retained whole originals and original case to the same model. Reference answers are excluded from model inputs.
-
-### Model footprint × evidence policy
-
-Cells show **three-label reference agreement**, followed by **matching / valid outputs**. Rows follow local model weight size, measured in decimal GB. Snapshot: **2026-11-26**; published: **2026-11-29**.
-
-| Local model | Weights | Top5 direct | Top10 direct | Top10 screened |
-|---|---:|:---:|:---:|:---:|
-| Qwen3.5 9B · Q4_K_M | **6.55 GB** | 60.07%<br>167 / 278 | Not run | **63.21%**<br>177 / 280 |
-| Qwen3.5 9B · Q8_0 | **10.45 GB** | 54.64%<br>153 / 280 | Not run | Held; no judgments |
-| Qwen3.5 27B · Q4_K_M | **17.48 GB** | 65.71%<br>184 / 280 | Not run | Not run |
-| Qwen3.6 27B · Q8_0 | **29.98 GB** | **73.21%**<br>205 / 280 | 70.97%<br>198 / 279 | 70.61%<br>197 / 279 |
-
-**What the saved comparison shows:** Qwen3.6 27B Q8 Top5 has the highest observed agreement. For its two Top10 conditions, the same 278 valid options yield **71.22% direct** versus **70.50% screened**. This run does not establish a screening improvement. The completed 9B Q4 screening run retained **2,010 / 2,512** actual candidates and removed **502**; its missing Top10-direct control limits screening-specific conclusions.
-
-<p>
-  <a href="outputs/experiments/complex_234_refinement_20261029/judgment_statistics_280/index.html#seven-overview"><strong>Explore the seven-condition report →</strong></a><br>
-  <a href="outputs/experiments/complex_234_refinement_20261029/judgment_statistics_280/seven_experiment_comparison.json">Comparison JSON</a> ·
-  <a href="docs/local_model_experiments.md">Protocol & audit records</a> ·
-  <a href="outputs/experiments/complex_234_refinement_20261029/judgment_statistics_280/index.html#seven-binary">Confusion metrics</a>
-</p>
-
-<details>
-<summary><strong>How to read the scores, failures and binary metrics</strong></summary>
-
-- **Three labels:** Yes, No and insufficient information. The reference labels are frozen engineering expectations, pending clinical review.
-- **Denominators:** each condition planned 280 options. Top5 9B Q4 has two failures; each 27B Top10 condition has one. The table above uses valid outputs. The report also shows all-280 agreement and the common **276-option** valid cohort.
-- **Binary metrics:** No is positive. Only the **158** reference Yes/No options are eligible. Model abstentions and failures are counted separately with answer coverage; the common binary cohort contains **63** options. Conditional binary accuracy is distinct from all-280 agreement.
-- **Execution status:** 9B Q4 Top10 screened is complete. 9B Q8 Top10 remains held after preliminary selection work, with no valid judgments. 9B Q4 Top10 direct has not run.
-- **Recovery audit:** 25 original 27B selection failures were recovered with indexed-sentence binding; the failed observations and recovery protocol remain recorded.
-
-[Full metric definitions and reference status →](docs/local_model_experiments.md#metrics-and-reference-status)
-
-</details>
-
-<details>
-<summary><strong>Earlier retrieval and judgment milestones</strong></summary>
-
-These use separate frozen corpora, cases and protocols. Their scores are not interchangeable with the seven-condition study above.
-
-| Study | Saved observation | Evidence |
-|---|---|---|
-| Reviewed 88-original corpus | Hybrid RRF: **91.85% Top5 / 98.89% Top10** reference-original coverage on 45 source-labeled scopes | [Scope88 study](docs/scope88_retrieval_optimization.md) |
-| Criterion-prefix / native-frontier routes | Each reaches **95.56% / 100.00%** Top5 / Top10 coverage; actual model-packet coverage is scored separately | [Qualified comparison](outputs/experiments/scope88_optimization_comparison_v2/index.html) |
-| Case-allocation judgment comparison | **990 / 990** conditions; **957** accepted responses and **33** failures. Higher evidence coverage did not establish better overall judgment | [Findings](docs/case_allocation_judgment_findings.md) |
-| Prospective review preparation | **12** new synthetic notes prepared; independent annotation and prospective execution remain pending | [Review protocol](docs/prospective_case_review.md) |
-
-The retained corpus still needs independent layout, applicability and clinical review. Microsoft GraphRAG's recorded vision-index extraction failure qualifies the affected historical measurements.
-
-</details>
-
-## Quick start
-
-### macOS / Apple Silicon
-
-Start with the deterministic offline workspace:
+### Run on macOS / Apple Silicon
 
 ```bash
-git clone https://github.com/Zicheng-Xie/Occupational-Fitness-Platform.git
+git clone --depth 1 https://github.com/Zicheng-Xie/Occupational-Fitness-Platform.git
 cd Occupational-Fitness-Platform
 bash scripts/bootstrap_macos.sh
 bash scripts/start_workspace.sh --offline
 ```
 
-Open **http://127.0.0.1:8000**. The setup script installs the project environment; offline operation uses deterministic rules without model services.
+Open **[localhost:8000](http://127.0.0.1:8000)** to try deterministic assessment without model inference. The setup script creates the project environment. For online inference, keep Ollama running and install the configured models.
 
 <details>
-<summary><strong>Enable the integrated online workflow</strong></summary>
+<summary><strong>Enable local models / use Windows</strong></summary>
 
-Install and start Ollama, download the integrated profile's models, then run:
+**Integrated online workflow — macOS**
 
 ```bash
 ollama pull qwen3:14b
@@ -145,82 +52,171 @@ ollama pull nomic-embed-text:latest
 bash scripts/start_workspace.sh
 ```
 
-The clinical workflow's `configs/workflow.yaml` retains its Qwen3 14B configuration. The research panel separately supports Qwen3.5 9B Q4/Q8, Qwen3.5 27B Q4 and Qwen3.6 27B Q8. Model weights are installed separately from the repository.
+The integrated [`workflow.yaml`](configs/workflow.yaml) uses Qwen3 14B. Research models are selected independently in the review panel; their weights are separate downloads.
 
-[Chinese Mac setup guide](docs/macos_setup.md) · [Workflow configuration](configs/workflow.yaml)
-
-</details>
-
-<details>
-<summary><strong>Windows setup</strong></summary>
+**Windows — deterministic workspace**
 
 ```powershell
-git clone https://github.com/Zicheng-Xie/Occupational-Fitness-Platform.git
-cd Occupational-Fitness-Platform
 powershell -ExecutionPolicy Bypass -File scripts/bootstrap.ps1 -Chroma
 powershell -ExecutionPolicy Bypass -File scripts/start_workspace.ps1 -Offline
 ```
 
-For online operation, install Ollama and pull `qwen3:14b` and `nomic-embed-text:latest`, then start without `-Offline`. For the separate research review service, install the optional `review` dependencies and follow the [review-service guide](docs/retrieval_model_judgment.md).
+Run from the cloned project root. For online operation, install Ollama, pull the two models above and start without `-Offline`. The separate research service also needs the optional `review` dependencies.
+
+[Mac setup / 中文](docs/macos_setup.md) · [Runbook](docs/runbook.md) · [Model-review service](docs/retrieval_model_judgment.md)
 
 </details>
 
-### Explore saved results
+## See it in action
 
-The [30 demonstration bundles](outputs/index.html) and [seven-condition statistics](outputs/experiments/complex_234_refinement_20261029/judgment_statistics_280/index.html) can be opened after downloading the repository. **GitHub shows HTML source; download it or use the local service to view the interface.**
+### Follow the citation all the way to the PDF
 
-To restore the published Top5 audit records and serve saved decisions with dynamic PDF highlights:
+The evidence reader resolves a saved check to its **source ID, section, PDF page and selected wording**. Yellow annotations mark focused original excerpts within verified source bounds; zoom controls and the unmarked original remain available.
+
+<a href="docs/assets/screenshots/evidence-reader.png"><img src="docs/assets/screenshots/evidence-reader.png" alt="Actual evidence reader for synthetic case CX-LONG-015: Section 10.3, PDF page 220, with two focused excerpts highlighted in the commercial visual-acuity column." width="100%" /></a>
+
+<sub>Actual saved synthetic-case review: CX-LONG-015 / vision, Section 10.3, PDF page 220. The screenshot shows source inspection, not clinical validation. Click for full resolution.</sub>
+
+**[How highlighting works →](docs/pdf_evidence_highlights.md)** · [Restore saved reviews](#inspect-saved-reviews) · [Screenshot provenance](docs/assets/screenshots/manifest.json)
+
+## Built for inspectable assessment
+
+<table>
+<tr>
+<td width="33%" valign="top"><p><strong>01 · Ground the facts</strong></p><p>Preserve patient wording, offsets, types, conflicts and missing values across five assessment domains.</p><a href="src/occupational_fitness_rag/case_intake/">Case intake →</a></td>
+<td width="33%" valign="top"><p><strong>02 · Execute the rules</strong></p><p>Evaluate versioned YAML predicates and retain deterministic Red Flag outcomes as separate artifacts.</p><a href="configs/rules/austroads_commercial_v1.yaml">Rulebook →</a></td>
+<td width="33%" valign="top"><p><strong>03 · Retrieve the originals</strong></p><p>Use exact binding or scoped hybrid retrieval; investigate graph and tree navigation in separate experiments.</p><a href="src/occupational_fitness_rag/retrieval/">Retrieval →</a></td>
+</tr>
+<tr>
+<td valign="top"><p><strong>04 · Inspect the reasoning</strong></p><p>Review local-model conclusions beside case quotations and supplied guideline passages.</p><a href="src/occupational_fitness_rag/evaluation/retrieval_judgment.py">Review contract →</a></td>
+<td valign="top"><p><strong>05 · Reopen the source</strong></p><p>Navigate to verified PDF excerpts with focused yellow highlights and preserved page context.</p><a href="src/occupational_fitness_rag/reporting/pdf_evidence.py">Evidence reader →</a></td>
+<td valign="top"><p><strong>06 · Audit the experiment</strong></p><p>Inspect model fingerprints, exact requests, screening decisions, failures and reference agreement.</p><a href="docs/local_model_experiments.md">Evaluation protocol →</a></td>
+</tr>
+</table>
+
+**Domains:** hearing · vision · hypertension · blackout · diabetes. **Inputs:** text, Markdown, text-layer PDFs and the supplied AFTD clinical-record form. The integrated workspace also prepares an editable fitness-to-drive report for practitioner review.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A["Clinical note / form"] --> B["Grounded facts"]
+    B --> C["Deterministic rules"]
+    C --> D["Exact binding / scoped RAG"]
+    G["Original guideline PDF"] --> D
+    D --> M["Local model proposal"]
+    C --> R["Traceable draft report"]
+    M --> R
+    R --> H["Clinician review"]
+    D -. "section / page / excerpt" .-> P["PDF evidence reader"]
+    classDef input fill:#eef4ff,stroke:#7698c7,color:#193958
+    classDef evidence fill:#e9f6f0,stroke:#64a48a,color:#174d3b
+    classDef review fill:#fff6dc,stroke:#c3a54d,color:#5d4918
+    class A,B input
+    class D,G,P evidence
+    class M,R,H review
+```
+
+**Clinical workflow:** source-grounded intake → rules → guideline evidence → model proposal and draft report. Rule outcomes and model proposals remain distinct. Exact and scoped semantic evidence paths share a versioned source catalogue.
+
+**Research workflow:** frozen cases + retrieval → Top5 / Top10 → optional model screening → same-model judgment → reference comparison. The selector's keep/remove reasons are recorded separately; only the retained whole originals and original case enter the final judgment call.
+
+<details>
+<summary><strong>Engineering map, stack and implementation</strong></summary>
+
+![Full implementation map including optional model stages, deterministic rules, evidence lookup and traceable reporting.](docs/assets/platform-architecture.svg)
+
+| Component | Implementation |
+|---|---|
+| Typed intake and rules | Python ≥3.11 · Pydantic 2 · YAML · [`case_intake/`](src/occupational_fitness_rag/case_intake/) · [`rules/`](src/occupational_fitness_rag/rules/) |
+| Evidence and indexes | Chroma · nomic-embed-text · BM25 / RRF · [`retrieval/`](src/occupational_fitness_rag/retrieval/) |
+| Experimental routes | LightRAG · Microsoft GraphRAG · FlagEmbedding · Neo4j · PageIndex · [`tools/`](tools/) |
+| Workspace and PDF forms | FastAPI · Uvicorn · PyMuPDF · [`web/`](src/occupational_fitness_rag/web/) |
+| Provenance | SHA-256 fingerprints · source spans · saved JSON / JSONL · [`provenance.py`](src/occupational_fitness_rag/provenance.py) |
+
+The full map includes optional extraction and semantic-review stages. The integrated main profile uses deterministic intake and evidence selection with a Qwen3 14B evidence-judgment call when evidence is available. The research panel has separate model selection and protocols.
+
+[Architecture notes](docs/architecture.md) · [Field contracts](docs/contracts.md) · [Clinical integration](docs/team_integration.md)
+
+</details>
+
+## Experiments
+
+**200 synthetic cases · 280 evaluation options · 1,956 valid outputs across seven conditions.** The options comprise 240 single-domain reviews and 40 whole-case reviews from 40 scenario families. They are correlated scopes, not independent patients.
+
+All seven conditions use **PageIndex + RRF predicate navigation / Literal facets** and **Exact Top K only (legacy)**. The reference answers never enter the model input. Rows below follow local model weight size; cells show **three-label reference agreement** and **matching / valid outputs**.
+
+| Model | Weights | Top5 direct | Top10 direct | Top10 screened |
+|---|---:|:---:|:---:|:---:|
+| Qwen3.5 9B · Q4_K_M | 6.55 GB | 60.07%<br>167 / 278 | Not run | **63.21%**<br>177 / 280 |
+| Qwen3.5 9B · Q8_0 | 10.45 GB | 54.64%<br>153 / 280 | Not run | Held; no judgments |
+| Qwen3.5 27B · Q4_K_M | 17.48 GB | 65.71%<br>184 / 280 | Not run | Not run |
+| Qwen3.6 27B · Q8_0 | 29.98 GB | **73.21%**<br>205 / 280 | 70.97%<br>198 / 279 | 70.61%<br>197 / 279 |
+
+<sub>Saved snapshot: 2026-11-26; published: 2026-11-29. GB denotes decimal weight size, not required runtime memory. All conditions planned 280 options; invalid outputs remain recorded separately.</sub>
+
+**Observed:** Qwen3.6 27B Q8 Top5 has the highest agreement in this snapshot. On the 27B Top10 pair's same 278 valid options, direct judgment scores **71.22%**, screening **70.50%**. The completed 9B Q4 screening run retained **2,010 / 2,512** candidates and removed **502**; its Top10-direct control has not run. These observations do not establish a general screening benefit.
+
+**[Explore the interactive comparison →](outputs/experiments/complex_234_refinement_20261029/judgment_statistics_280/index.html#seven-overview)** · [Comparison JSON](outputs/experiments/complex_234_refinement_20261029/judgment_statistics_280/seven_experiment_comparison.json) · [Protocol & raw records](docs/local_model_experiments.md)
+
+<details>
+<summary><strong>View the actual comparison dashboard</strong></summary>
+
+[![Actual seven-condition dashboard with model sizes, outcome distributions, failures and reference-agreement denominators.](docs/assets/screenshots/model-comparison.png)](docs/assets/screenshots/model-comparison.png)
+
+The saved dashboard retains its original Chinese labels and complete per-option explanations. [Screenshot provenance](docs/assets/screenshots/manifest.json)
+
+</details>
+
+<details>
+<summary><strong>Metric definitions, failures and experiment status</strong></summary>
+
+- **Reference status:** frozen engineering expectations, pending independent clinical review. Three labels: Yes, No and insufficient information.
+- **Denominators:** Top5 9B Q4 has two failed outputs; each 27B Top10 condition has one. The report also shows all-280 agreement and a common **276-option** valid cohort.
+- **Binary metrics:** No is positive; **158** reference Yes/No options are eligible. Model abstentions and failures are separately counted with answer coverage. The common binary cohort has **63** options. Conditional binary accuracy is distinct from full-batch agreement.
+- **Pending controls:** 9B Q4 Top10 direct has not run. 9B Q8 Top10 remains held after preliminary selection work, with no valid judgments.
+- **Recovery audit:** 25 original 27B selection failures were recovered with indexed-sentence binding. Earlier failed observations and the recovery protocol remain in the audit.
+
+[Metric definitions](docs/local_model_experiments.md#metrics-and-reference-status) · [TP / TN / FP / FN tables](outputs/experiments/complex_234_refinement_20261029/judgment_statistics_280/index.html#seven-binary) · [Earlier 990-condition study](docs/case_allocation_judgment_findings.md) · [Ten-route research](docs/complex_234_ten_method_study.md)
+
+</details>
+
+## Inspect saved reviews
+
+To serve the published Top5 records and open dynamic PDF citations, restore the curated archive from the project root after setup:
 
 ```bash
 unzip -n outputs/experiments/complex_234_refinement_20261029/judgment_statistics_280/top5_review_records.zip
 bash scripts/start_retrieval_review.sh --read-only
 ```
 
-| Local view | Address |
+| View | Local address |
 |---|---|
-| Clinical workspace | `http://127.0.0.1:8000` |
-| Compact TXT intake | `http://127.0.0.1:8000/simple` |
-| Retrieval and saved model review | `http://127.0.0.1:8781/refinement/index.html` |
-| Seven-condition comparison | `http://127.0.0.1:8781/refinement/judgment_statistics_280/index.html#seven-overview` |
+| Clinical workspace | [localhost:8000](http://127.0.0.1:8000) |
+| Saved evidence reviews | [localhost:8781/refinement/](http://127.0.0.1:8781/refinement/index.html) |
+| Seven-condition comparison | [Open local report](http://127.0.0.1:8781/refinement/judgment_statistics_280/index.html#seven-overview) |
 
-The read-only review service displays saved results without resuming inference. Its audit archive contains referenced JSON records and manifests. Top10 records are published separately with their experimental outputs. [Restoration details →](docs/local_model_experiments.md#audit-records-and-reproduction)
+Read-only mode displays saved results without resuming inference. The archive contains referenced audit JSON and manifests. Top10 records remain in their own experiment directories. [Restoration and provenance →](docs/local_model_experiments.md#audit-records-and-reproduction)
 
-## Repository map
+## Develop & contribute
 
-```text
-src/occupational_fitness_rag/
-├── case_intake/       Source-grounded notes, facts and review
-├── rules/             Deterministic assessment predicates
-├── retrieval/         Exact binding and scoped retrieval
-├── evaluation/        Frozen research protocols and model review
-├── reporting/         Draft reports and focused PDF evidence
-├── pipeline/          Workflow orchestration
-└── web/               API routes, browser workspace and clinical forms
-configs/               Workflow profiles, rules and experiment settings
-data/                  Original guideline, knowledge units and synthetic cases
-tools/                 Experiment runners, validators and report builders
-tests/                 Contract, provenance, workflow and frontend checks
-outputs/               Saved reports and inspectable experiment artifacts
-```
+The implementation is organized by workflow responsibility: [`case_intake/`](src/occupational_fitness_rag/case_intake/), [`rules/`](src/occupational_fitness_rag/rules/), [`retrieval/`](src/occupational_fitness_rag/retrieval/), [`evaluation/`](src/occupational_fitness_rag/evaluation/), [`reporting/`](src/occupational_fitness_rag/reporting/) and [`web/`](src/occupational_fitness_rag/web/).
+
+After installing development dependencies, run `python -m pytest -q` and `bash scripts/test_web.sh`. The recorded [sync validation](docs/sync_validation_20261129.md) lists known baseline failures. Keep new experiment outputs separate from frozen runs; include the exact model, evidence policy, source fingerprints and validation evidence in a change.
+
+[Report an issue](https://github.com/Zicheng-Xie/Occupational-Fitness-Platform/issues) · [Review data contracts](docs/contracts.md) · [Understand branch history](docs/branches.md)
 
 ## Documentation
 
-| Explore | Start here |
+| Goal | Guides |
 |---|---|
-| **System & integration** | [Architecture](docs/architecture.md) · [Team integration](docs/team_integration.md) · [Field contracts](docs/contracts.md) |
-| **Run & inspect** | [Mac setup / 中文](docs/macos_setup.md) · [Runbook](docs/runbook.md) · [Local-model review](docs/retrieval_model_judgment.md) · [PDF highlights](docs/pdf_evidence_highlights.md) |
-| **Current experiments** | [Seven-condition study](docs/local_model_experiments.md) · [200-case evaluation](docs/complex_long_200_evaluation.md) · [Retrieval refinement](docs/complex_234_retrieval_refinement.md) |
-| **Research methods** | [Ten-route study](docs/complex_234_ten_method_study.md) · [Graph extensions](docs/external_graph_retrieval.md) · [Case allocation](docs/case_evidence_allocation.md) · [Source-bound reasoning](docs/source_bound_reasoning.md) |
-| **Verification & boundaries** | [Sync validation](docs/sync_validation_20261129.md) · [Verification](docs/verification.md) · [Deployment](docs/deployment.md) · [Prospective review](docs/prospective_case_review.md) |
-| **Branches & history** | [Branch relationships](docs/branches.md) · [Collaboration integration](docs/collaboration_integration.md) · [Root-file inventory](docs/root_file_inventory.md) |
+| **Run the workspace** | [Mac setup / 中文](docs/macos_setup.md) · [Runbook](docs/runbook.md) · [Local-model review](docs/retrieval_model_judgment.md) |
+| **Understand the system** | [Architecture](docs/architecture.md) · [Clinical integration](docs/team_integration.md) · [Contracts](docs/contracts.md) · [PDF highlights](docs/pdf_evidence_highlights.md) |
+| **Inspect the research** | [Current model study](docs/local_model_experiments.md) · [200-case evaluation](docs/complex_long_200_evaluation.md) · [Retrieval refinement](docs/complex_234_retrieval_refinement.md) · [Graph routes](docs/external_graph_retrieval.md) |
+| **Check readiness** | [Verification](docs/verification.md) · [Sync validation](docs/sync_validation_20261129.md) · [Deployment boundaries](docs/deployment.md) · [Prospective review](docs/prospective_case_review.md) |
 
-<details>
-<summary><strong>Which branch should I use?</strong></summary>
+## Project status
 
-Use **[main](https://github.com/Zicheng-Xie/Occupational-Fitness-Platform/tree/main)** for the integrated clinical workspace, PDF forms, evidence review and published experiments. The other branch names identify earlier research or integration histories. Their ancestry, pinned SHAs and code relationships are documented in the [branch guide](docs/branches.md).
+**v0.7.1 · Austroads AP-G56-22 · DRAFT / clinical review pending.** The browser workspace, clinical PDF adapters, evidence reader and saved experiment reports are implemented. Independent clinical validation, OCR, institutional access controls and formal electronic sign-off remain future work. The last sync validation recorded **1,031 passing Python checks, six failures also reproduced on prior main, and 12 passing frontend checks**.
 
-</details>
-
----
-
-**Status:** v0.7.1 · Austroads AP-G56-22 · DRAFT / clinical review pending. The 2026-11-29 sync validation records 1,031 passing Python checks, six failures also reproduced on the prior main code, and 12 passing frontend checks. Independent clinical validation, OCR, institutional access controls and formal electronic sign-off remain future work. [Validation record](docs/sync_validation_20261129.md) · [Deployment boundaries](docs/deployment.md)
+<sub>README design study: [six public repositories with 10,000+ stars](docs/readme_design_notes.md). The structure adapts their presentation patterns; the artwork, screenshots and project results here are our own repository artifacts.</sub>

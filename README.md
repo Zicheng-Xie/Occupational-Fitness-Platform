@@ -1,121 +1,143 @@
 <h1 align="center">Occupational Fitness Platform</h1>
-<p align="center"><strong>Local clinical-guideline RAG, with source-bound verification.</strong></p>
-<p align="center">Original evidence → competing proposals → checked claims → traceable review</p>
+<p align="center"><strong>Evidence-preserving RAG · Local inference · Source-bound comparative verification</strong></p>
+<p align="center">A clinical review workspace and a reproducible research pipeline for commercial-driver fitness assessment.</p>
 <p align="center">
   <img alt="Python 3.11+" src="https://img.shields.io/badge/Python-3.11%2B-355C91?style=flat-square" />
-  <img alt="Ollama local inference" src="https://img.shields.io/badge/Inference-Local_Ollama-197C73?style=flat-square" />
-  <img alt="Evidence provenance" src="https://img.shields.io/badge/Evidence-Source_bound-6255A0?style=flat-square" />
+  <img alt="Local Ollama inference" src="https://img.shields.io/badge/Inference-Local_Ollama-197C73?style=flat-square" />
+  <img alt="Source-bound verification" src="https://img.shields.io/badge/Verification-Source_bound-6255A0?style=flat-square" />
   <img alt="Research preview" src="https://img.shields.io/badge/Status-Research_preview-A4773D?style=flat-square" />
 </p>
-<p align="center"><a href="#quick-start">Quick start</a> · <a href="#method">Method</a> · <a href="#100-case-development-study">Results</a> · <a href="#reproduce-and-inspect">Reproduce</a> · <a href="docs/d2-workflow-guide.html">中文流程说明</a></p>
+<p align="center"><a href="#method">Method</a> · <a href="#evaluation">Evaluation</a> · <a href="#quick-start">Quick start</a> · <a href="#reproducibility">Reproducibility</a> · <a href="#engineering-map">Engineering map</a> · <a href="docs/d2-workflow-guide.html">中文流程说明</a></p>
 
-![Source-grounded D2 method: frozen evidence, model-specific proposal paths, independent premise audit, comparative review, bounded repair and post-inference scoring.](docs/assets/d2-method-overview.png)
+![D2 method overview: frozen evidence, model-specific proposals, independent premise audit, P/Q comparative review, program validation and isolated scoring.](docs/assets/d2-method-overview.png)
 
-A local-first workbench for commercial-driver fitness review against **Austroads AP-G56-22**. It connects case text to original guideline passages, preserves source locations, and separates model proposals from deterministic rules and practitioner sign-off.
+**Occupational Fitness Platform** connects case narratives to original **Austroads AP-G56-22** passages and records how a fitness judgment was reached. The research pipeline studies a specific failure mode: a revised judgment can correct an earlier error while overturning a correct answer. **D2** addresses this through independent premise auditing, symmetric proposal comparison and program-checked source references.
 
-The repository contains **two connected but distinct tracks**:
+The system covers **hearing, vision, hypertension, blackout and diabetes**. Its clinical workspace supports intake, evidence inspection, draft reports and editable fitness-to-drive forms; its research track preserves frozen inputs, model requests, validation decisions and paired outcomes.
 
-| Clinical workspace | Research & evaluation |
-|---|---|
-| Intake, versioned rules, exact/scoped evidence, draft reports and editable clinical PDF forms | Frozen retrieval, local-model comparisons, evidence screening and D2 source-bound comparative verification |
-| Production profile: Qwen3 14B, configured separately | Qwen3.6 27B Q8 and Qwen3.5 9B Q4 D2 experiments |
-| Evidence reader and practitioner review | Raw requests, responses, source hashes, runtime and paired outcome changes |
-
-**Five domains:** hearing · vision · hypertension · blackout · diabetes.
-
-> Research preview. Outputs require clinical review. Reported scores measure agreement with engineering reference labels on synthetic development cases; they do not establish independent clinical validity.
-
-## Quick start
-
-```bash
-git clone https://github.com/Zicheng-Xie/Occupational-Fitness-Platform.git
-cd Occupational-Fitness-Platform
-bash scripts/bootstrap_macos.sh
-bash scripts/start_workspace.sh --offline
-```
-
-Open [localhost:8000](http://127.0.0.1:8000) for the integrated workspace without model inference. For the online production profile, install Ollama, pull `qwen3:14b` and `nomic-embed-text:latest`, then run `bash scripts/start_workspace.sh`. Research model weights are separate downloads, not included in this repository.
-
-**Inspect the completed study without starting models:**
-
-```bash
-.venv/bin/python -m tools.serve_aftd100_progress --port 8786
-```
-
-- [Unified comparison](http://127.0.0.1:8786/#unified-comparison): historical methods and **separate direct-path / screened-path D2 columns**.
-- [Plain-language workflow guide / 中文](http://127.0.0.1:8786/workflow-guide): stable section IDs, model-path explanations, glossary and full workflow image.
-- [Offline guide](docs/d2-workflow-guide.html): self-contained HTML; download and open locally. GitHub displays HTML source rather than running it.
-
-[Mac setup](docs/macos_setup.md) · [Windows / runbook](docs/runbook.md) · [Model-review service](docs/retrieval_model_judgment.md)
+> **Evaluation scope.** The reported scores measure three-class agreement with engineering reference labels on synthetic development cases. The same cohort has informed iterative development; independent clinical review and held-out evaluation remain necessary for clinical or generalization claims.
 
 ## Method
 
-### 1 · Preserve evidence
+### Evidence policy and model-specific paths
 
-The research protocol freezes **PageIndex + RRF predicate navigation / Literal facets**, **Exact Top K only (legacy)** and the original case text. Top10 is an evidence budget, not ten patients or ten votes. Retrieval results are not expanded or padded to manufacture missing passages.
+Let `x` denote the complete case text, `Eₖ` the ordered retrieval output and `P/Q` two fallible predictions from the same model. Historical predictions supply candidate interpretations; **`x` and the permitted original passages remain the evidence authority**.
 
-### 2 · Prepare same-model proposals
+The retrieval configuration is frozen: **PageIndex + RRF predicate navigation / Literal facets**, **Exact Top K only (legacy)**. Top10 specifies the retrieval budget. Original passages and their order are retained; missing retrieval results are never padded with additional passages.
 
-| D2 variant | Authoritative evidence | Proposals under review | Fallback |
-|---|---|---|---|
-| Qwen3.6 · direct lineage | Complete original Top10, source-bound facts and arithmetic support | M1 fact-augmented judgment / A workflow-optimized judgment | A |
-| Qwen3.5 · direct | Complete original Top10, unchanged order | Historical direct / historical screened judgment | Historical direct |
-| Qwen3.5 · screened | Complete originals retained by the frozen same-model selector | Historical screened / historical direct judgment | Historical screened |
+| Run | Model / path | Evidence supplied to D2 | Incumbent / alternative |
+|:---|:---|:---|:---|
+| **R1** | Qwen3.6 27B Q8 · direct lineage | Full Top10 + source-bound facts and arithmetic support | A / M1 |
+| **R2** | Qwen3.5 9B Q4 · direct | Full Top10, original order | Historical direct / screened |
+| **R3** | Qwen3.5 9B Q4 · screened | Full original passages retained by the frozen selector | Historical screened / direct |
 
-The Qwen3.6 path includes M1/A optimization before D2; it is not a screened run or an unchanged 78% baseline with a validator attached. In Qwen3.5 direct D2, the alternative screened proposal does **not** remove evidence. In screened D2, quotations in a historical proposal cannot restore discarded passages as authoritative evidence.
+**M1** adds verified facts to the original direct judgment; **A** is its workflow-optimized successor. R1 therefore starts from A's 84% result, following the earlier 78% → 83% → 84% development sequence. It is a direct-lineage experiment with prior optimizations. In R2, the screened alternative leaves the full evidence input intact. In R3, a quotation inside an old proposal cannot reintroduce a discarded passage as authoritative evidence.
 
-### 3 · Verify the premises, then compare the conclusions
+### D2: audit → compare → validate
 
-1. **Independent premise audit.** The same model reads the case and permitted evidence without seeing the previous judgments. It binds decisive observations, missing information and conflicts to original sentences and clauses.
-2. **P/Q comparative review.** Counterbalanced, unlabeled historical proposals are reviewed alongside the full case, permitted originals and audit observations. A defective explanation alone does not establish a wrong final category.
-3. **Program validation.** Fixed P/Q fields, one-based local claim indices, source binding, module coverage and category consistency are checked. The program aggregates module findings into Fit / Unfit / Insufficient information.
-4. **Bounded repair.** A stage may receive one targeted validation retry. If it still fails, retain the declared incumbent and report the failure separately. Resource errors and user pauses stop with resumable state.
+**First audit the premises; then compare the categories.** An independent pass reads the case and permitted originals without previous predictions. A second pass receives its admitted observations and two deterministically counterbalanced proposals, named `P` and `Q`, without method scores or correctness labels. The comparison must address support for each final category: finding a flaw in an explanation alone is insufficient to justify changing the category.
 
-Source and structure checks do not certify the model's clinical interpretation. Runs are serialized under an exclusive model-experiment lock. All original requests, responses, retries and recorded timings are retained.
-
-### 4 · Keep scoring outside inference
-
-Preparation and inference deny access to reference/gold files and scored reports, resolving aliases before access checks. Only after all 100 cases reach terminal records does a **separate scoring process** read the reference labels. Historical predictions are fallible candidate opinions, never supplied as reference answers.
-
-[Implementation: D2](src/occupational_fitness_rag/evaluation/comparative_correction_repaired.py) · [Qwen3.5 direct adapter](src/occupational_fitness_rag/evaluation/direct_d2.py) · [Screened adapter](src/occupational_fitness_rag/evaluation/screened_d2.py)
-
-## 100-case development study
-
-**100 synthetic case texts · 50 single-domain + 50 dual-domain · five assessment domains.** All rows use this same development cohort. Reference labels are 40 Fit / 40 Unfit / 20 Insufficient information. Each score uses a denominator of 100.
-
-| Model and evidence path | Actual paired baseline | D2 agreement | Corrected | Regressed | Net |
-|---|---:|---:|---:|---:|---:|
-| **Qwen3.6 27B Q8 · direct lineage, M1/A optimized** | A: 84/100 | **95/100 · 95%** | 12 | 1 | +11 |
-| **Qwen3.5 9B Q4 · direct Top10** | Historical direct: 65/100 | **83/100 · 83%** | 20 | 2 | +18 |
-| **Qwen3.5 9B Q4 · screened Top10** | Historical screened: 70/100 | **85/100 · 85%** | 20 | 5 | +15 |
-
-Corrected means baseline wrong → D2 right; regressed means baseline right → D2 wrong. A changed label can remain wrong, so corrected + regressed does not necessarily equal all label changes. “Retained” is not synonymous with “validated successfully”: failed verification stages can fall back to an existing valid prediction.
-
-The Qwen3.6 study reused uniformly revalidated, unscored D responses and called the model for unresolved stages; both Qwen3.5 D2 studies made fresh verification calls. New-call overhead, historical dependencies and full from-scratch latency are distinct quantities. The same 100 cases have informed iterative development; these are not held-out generalization results or evidence of zero regression.
-
-[Machine-readable publication summary](outputs/experiments/d2_publication_summary_20261213.json) · [Qwen3.6 protocol](docs/aftd100_q36_accuracy.md) · [Qwen3.5 direct protocol](docs/aftd100_q35_direct_d2.md) · [Qwen3.5 screened protocol](docs/aftd100_q35_screened_d2.md)
-
-## Reproduce and inspect
-
-The integrated application retains upstream main's clinical forms, evidence highlighting and default profile. Frozen experiments also pin exact local source bytes, including configuration. A separate source snapshot preserves those dependencies without reverting the application to an older local UI.
-
-```bash
-# Create an isolated copy with the exact local research sources restored.
-.venv/bin/python tools/materialize_research_snapshot.py /absolute/path/to/research-copy
+```mermaid
+flowchart LR
+    M["Model stage<br/>Audit or P/Q review"] --> V{"Valid output?"}
+    V -->|Yes| A["Accept stage output"]
+    V -->|No| B{"Retry available?"}
+    B -->|Yes| R["Targeted repair<br/>One additional call"]
+    R --> M
+    B -->|No| F["Retain incumbent<br/>Record stage failure"]
+    classDef model fill:#f1effa,stroke:#7d6aaf,color:#30294b;
+    classDef check fill:#eaf5f1,stroke:#498578,color:#24453e;
+    classDef fallback fill:#fbf4e8,stroke:#b68c49,color:#59441f;
+    class M model;
+    class V,B,A check;
+    class R,F fallback;
 ```
 
-Use the isolated copy when checking source fingerprints or resuming frozen protocols. The command refuses an existing destination and does not change the integrated checkout. Install dependencies in that copy, keep reference files separate from inference, and use its recorded model fingerprints. A saved-data dashboard can be served directly from main without restoring research sources or running Ollama.
+<sub>Validation state machine, applied separately to each model stage. An accepted audit proceeds to P/Q review; accepted comparative findings proceed to program aggregation. Exhausted retries preserve the incumbent. Every call uses the selected run's model.</sub>
 
-| Inspect | Location |
-|---|---|
-| Qwen3.6 direct-lineage D2 | [Results](outputs/experiments/aftd100_q36_correction_d2/results.json) · [Records](outputs/experiments/aftd100_q36_correction_d2/) |
-| Qwen3.5 direct D2 | [Results](outputs/experiments/aftd100_q35_q4_direct_d2_20261213/results.json) · [Records](outputs/experiments/aftd100_q35_q4_direct_d2_20261213/) |
-| Qwen3.5 screened D2 | [Results](outputs/experiments/aftd100_q35_q4_screened_d2_20261212/results.json) · [Records](outputs/experiments/aftd100_q35_q4_screened_d2_20261212/) |
-| Plain-language workflow | [Self-contained HTML / 中文](docs/d2-workflow-guide.html) |
-| Source snapshot | [Manifest](outputs/reproducibility/local_research_20261213/manifest.json) |
-| Synchronization checks | [Validation record](docs/sync_validation_20261213.md) |
+| Layer | Checked operation | Retained record |
+|:---|:---|:---|
+| **Premise audit** | Bind decisive observations, missing information and conflicts to original sentences and clauses | Audit response, source references, validation outcome |
+| **P/Q comparison** | Evaluate both proposals against the same permitted evidence; settle each assessment module | Fixed `P` / `Q` object, module findings, category reasons |
+| **Program validation** | Check schema, source binding, module coverage, local claim indices and category consistency | Accepted output or specific validation errors |
+| **Bounded repair** | Return targeted feedback once per stage; preserve the incumbent if validation still fails | Original attempt, retry, fallback reason and elapsed time |
 
-The commit includes available synthetic inputs, frozen retrieval evidence, partial/stopped explorations and completed results. An unfinished exploration remains labeled unfinished. Local virtual environments, model weights, process state, caches and personal drafts are excluded.
+**D2 repairs two concrete interface failures:** comparisons use exactly the keys `P` and `Q`; claim references use **one-based positions within the selected module's claims**, separate from patient-sentence and guideline-clause IDs. The program derives proposal agreement from settled module findings instead of accepting duplicate disposition labels.
+
+The final category is aggregated from module findings using this precedence:
+
+```text
+any current restriction       → Unfit
+else any insufficient finding → Insufficient information
+otherwise                     → Fit
+```
+
+The model supplies the module findings; the program checks their structure and provenance and computes this aggregation. These checks do not certify clinical interpretation. Validation failures remain engineering events rather than being relabeled as clinical information insufficiency.
+
+### Inference and scoring boundaries
+
+| Stage | Accessible inputs | Boundary |
+|:---|:---|:---|
+| Independent audit | Complete case + permitted evidence | Previous predictions withheld |
+| Comparative review | Case + evidence + admitted audit + P/Q | Historical predictions treated as candidate opinions |
+| Offline scoring | Final records + reference labels | Separate process, after all 100 cases reach terminal records |
+
+Preparation and inference reject reference/gold files and scored reports, with aliases resolved before access checks. Runs hold an exclusive experiment lock: **one local model experiment at a time**. Pauses preserve resumable state; requests, responses, retries and recorded timings remain available for inspection.
+
+[Core D2 implementation](src/occupational_fitness_rag/evaluation/comparative_correction_repaired.py) · [Direct adapter](src/occupational_fitness_rag/evaluation/direct_d2.py) · [Screened adapter](src/occupational_fitness_rag/evaluation/screened_d2.py)
+
+## Evaluation
+
+### Protocol · same-cohort paired comparison
+
+| Property | Recorded setting |
+|:---|:---|
+| Cohort | 100 synthetic cases: 50 single-domain + 50 dual-domain |
+| Domain coverage | Five domains; balanced domain allocation within each case group |
+| Reference distribution | 40 Fit · 40 Unfit · 20 Insufficient information |
+| Retrieval | Frozen PageIndex + RRF / Literal facets; legacy exact Top10 |
+| Primary metric | Exact three-class agreement; denominator fixed at **100** for every row |
+| Paired comparison | Same case and declared incumbent; corrected and regressed cases counted separately |
+| Reference access | Independent scoring after inference; reference labels excluded from model inputs |
+
+### Main results
+
+**Table 1.** Completed D2 runs on the same development cohort. Δ is the absolute change in percentage points against each row's actual paired baseline.
+
+| Run / model | Paired baseline | D2 agreement ↑ | Δ (pp) ↑ |
+|:---|---:|---:|---:|
+| **R1 · Qwen3.6 27B Q8** · direct lineage | A · 84/100 | **95/100 · 95%** | **+11** |
+| **R2 · Qwen3.5 9B Q4** · direct Top10 | Direct · 65/100 | **83/100 · 83%** | **+18** |
+| **R3 · Qwen3.5 9B Q4** · screened Top10 | Screened · 70/100 | **85/100 · 85%** | **+15** |
+
+**Table 2.** What changed per case? Corrected = wrong → right; regressed = right → wrong. Correct retention is the fraction of previously correct cases that remain correct.
+
+| Run | Corrected ↑ | Regressed ↓ | Same label | Wrong → different wrong | Correct retention ↑ |
+|:---|---:|---:|---:|---:|---:|
+| **R1** | 12 | 1 | 87 | 0 | 83/84 |
+| **R2** | 20 | 2 | 75 | 3 | 63/65 |
+| **R3** | 20 | 5 | 72 | 3 | 65/70 |
+
+Each row in Table 2 accounts for all 100 cases. R1 adds 11 net correct judgments while losing one previously correct judgment. R2 and R3 demonstrate why the evidence path and incumbent must remain explicit: both use the same model, but their baseline, permitted passages and regression counts differ.
+
+<details>
+<summary><strong>Execution accounting · fallback, reuse and timing</strong></summary>
+
+| Run | Final valid / failed | Audit-stage failures | Comparative-stage failures |
+|:---|---:|---:|---:|
+| R1 | 100 / 0 | 1 | 8 |
+| R2 | 100 / 0 | 4 | 26 |
+| R3 | 100 / 0 | 3 | 22 |
+
+Stage-failure counts are reported separately and need not be disjoint. A valid final record may retain the incumbent after a failed verification stage; final coverage therefore differs from successful verification coverage.
+
+R1 uniformly revalidated cached, unscored D responses and made fresh calls for unresolved stages. R2 and R3 made fresh verification calls while reusing their historical proposals. New-call overhead, historical dependencies and full from-scratch latency are distinct measurements; the dashboard and run protocols preserve their separate accounting. Historical and current runtimes may also reflect different execution conditions.
+
+These results describe development-set behavior. They neither estimate held-out performance nor establish zero regression.
+
+</details>
+
+[Publication summary / JSON](outputs/experiments/d2_publication_summary_20261213.json) · [R1 protocol](docs/aftd100_q36_accuracy.md) · [R2 protocol](docs/aftd100_q35_direct_d2.md) · [R3 protocol](docs/aftd100_q35_screened_d2.md)
 
 <details>
 <summary><strong>Earlier 280-option study — separate dataset and denominator</strong></summary>
@@ -164,27 +186,86 @@ The saved dashboard retains its original Chinese labels and complete per-option 
 
 </details>
 
-## Clinical workspace & source inspection
+## Quick start
 
-The application provides text and clinical-form intake, source-grounded field handling, versioned Red Flag rules, exact/scoped retrieval, original-page PDF highlighting, draft reports and an editable fitness-to-drive form for practitioner review. Experimental D2 is a separate evaluation pipeline; it does not automatically replace this production path or sign a clinical report.
+### Launch the clinical workspace
 
-[![Saved PDF evidence reader with original-page highlighting.](docs/assets/screenshots/evidence-reader.png)](docs/pdf_evidence_highlights.md)
+```bash
+git clone https://github.com/Zicheng-Xie/Occupational-Fitness-Platform.git
+cd Occupational-Fitness-Platform
+bash scripts/bootstrap_macos.sh
+bash scripts/start_workspace.sh --offline
+```
 
-[Architecture](docs/architecture.md) · [Clinical integration](docs/team_integration.md) · [PDF evidence](docs/pdf_evidence_highlights.md) · [Contracts](docs/contracts.md)
+Open [localhost:8000](http://127.0.0.1:8000). Offline mode starts the integrated workspace without model inference. For the online production profile, install Ollama, pull `qwen3:14b` and `nomic-embed-text:latest`, then run `bash scripts/start_workspace.sh`.
 
-## Develop
+### Inspect saved experiments without model calls
+
+```bash
+.venv/bin/python -m tools.serve_aftd100_progress --port 8786
+```
+
+| Local view | Contents |
+|:---|:---|
+| [Unified comparison](http://127.0.0.1:8786/#unified-comparison) | Historical results, direct-path D2 and screened-path D2 in separate columns |
+| [Workflow guide / 中文](http://127.0.0.1:8786/workflow-guide) | Illustrated steps, terminology and model-path explanations |
+| [Self-contained HTML](docs/d2-workflow-guide.html) | Download and open locally; GitHub shows HTML source |
+
+Research weights are separate downloads. Starting the dashboard reads saved records; it does not start an experiment.
+
+[Mac setup](docs/macos_setup.md) · [Windows / runbook](docs/runbook.md) · [Model-review service](docs/retrieval_model_judgment.md)
+
+## Reproducibility
+
+**Separate the integrated application from the frozen experiment sources.** Main retains upstream clinical forms, evidence highlighting and its default configuration. The research snapshot preserves the exact local source bytes and configuration pinned by the experimental records.
+
+```bash
+# Materialize the pinned research sources into a separate copy.
+.venv/bin/python tools/materialize_research_snapshot.py /absolute/path/to/research-copy
+```
+
+The command refuses an existing destination and leaves the integrated checkout intact. Install dependencies in the new copy and follow its recorded model fingerprints when checking source identity or resuming a frozen protocol. Model, configuration or evidence-policy changes require a new experiment manifest.
+
+| Artifact | Results | Audit trail |
+|:---|:---|:---|
+| **R1 · Qwen3.6 direct lineage** | [Scored results](outputs/experiments/aftd100_q36_correction_d2/results.json) | [Requests and records](outputs/experiments/aftd100_q36_correction_d2/) |
+| **R2 · Qwen3.5 direct** | [Scored results](outputs/experiments/aftd100_q35_q4_direct_d2_20261213/results.json) | [Requests and records](outputs/experiments/aftd100_q35_q4_direct_d2_20261213/) |
+| **R3 · Qwen3.5 screened** | [Scored results](outputs/experiments/aftd100_q35_q4_screened_d2_20261212/results.json) | [Requests and records](outputs/experiments/aftd100_q35_q4_screened_d2_20261212/) |
+| **Source identity** | [Snapshot manifest](outputs/reproducibility/local_research_20261213/manifest.json) | [Integration validation](docs/sync_validation_20261213.md) |
+
+The published artifacts include synthetic inputs, frozen evidence, completed runs and explicitly labeled partial explorations. Model weights, virtual environments, process state, caches and personal drafts are excluded.
+
+## Engineering map
+
+| Layer | Integrated clinical workspace | Controlled research pipeline |
+|:---|:---|:---|
+| Input | Case text and clinical forms | Frozen synthetic case text and source hashes |
+| Evidence | Versioned rules, exact/scoped retrieval, original-page PDF highlights | Frozen retrieval order and explicit direct / screened evidence policies |
+| Inference | Production profile: **Qwen3 14B** | Run-specific **Qwen3.6 27B Q8 / Qwen3.5 9B Q4** |
+| Output | Draft reports and editable fitness-to-drive forms for practitioner review | D2 decisions, validation records, fallback reasons and paired metrics |
+
+Experimental D2 is a separate evaluation pipeline. It does not automatically replace the production profile or sign a clinical report.
+
+<details>
+<summary><strong>Clinical workspace · original-page evidence inspection</strong></summary>
+
+[![Clinical evidence reader showing a saved synthetic case and original-page PDF highlighting.](docs/assets/screenshots/evidence-reader.png)](docs/pdf_evidence_highlights.md)
+
+[Architecture](docs/architecture.md) · [Clinical integration](docs/team_integration.md) · [PDF evidence](docs/pdf_evidence_highlights.md) · [Source contracts](docs/contracts.md)
+
+</details>
+
+### Development and documentation
 
 ```bash
 python -m pytest -q
 bash scripts/test_web.sh
 ```
 
-The publication validation records observed passes and failures rather than describing an incomplete test run as green. Byte-pinned research artifacts are retained without reformatting. Configuration changes, model substitutions and evidence-policy changes belong in new experiment manifests.
-
-| Topic | Documentation |
-|---|---|
+| Topic | Entry points |
+|:---|:---|
 | Deployment | [Runbook](docs/runbook.md) · [Readiness](docs/deployment.md) · [Prospective review](docs/prospective_case_review.md) |
-| Research | [D2 workflow guide](docs/d2-workflow-guide.html) · [Model experiments](docs/local_model_experiments.md) · [RAG diagnostics](docs/rag_diagnostics.md) |
-| Provenance | [Source contracts](docs/contracts.md) · [Earlier validation](docs/sync_validation_20261129.md) · [Current validation](docs/sync_validation_20261213.md) |
+| Research | [Plain-language D2 guide](docs/d2-workflow-guide.html) · [Model experiments](docs/local_model_experiments.md) · [RAG diagnostics](docs/rag_diagnostics.md) |
+| Validation | [Current integration checks](docs/sync_validation_20261213.md) · [Earlier validation](docs/sync_validation_20261129.md) |
 
-<p align="center"><sub>Built for inspectable evidence, reproducible experiments and practitioner review.</sub></p>
+<p align="center"><sub>Original passages. Explicit evidence boundaries. Inspectable decisions.</sub></p>

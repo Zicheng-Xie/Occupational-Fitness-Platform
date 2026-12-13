@@ -711,17 +711,3 @@ def test_retry_api_preserves_origin_guard_and_returns_new_record(tmp_path, monke
         assert retried["status"] == "completed"
         assert retried["retry_of"] == job["id"]
         assert client.get("/api/reviews/" + job["id"]).json()["status"] == "failed"
-
-from occupational_fitness_rag.evaluation.retrieval_judgment import (
-    PAIRED_MODE,
-    ReviewOutputError,
-    build_payload,
-    build_request,
-    case_observation,
-    parse_review,
-    numbered_guideline,
-    patient_paragraphs,
-    reference_audit,
-)
-
-

@@ -25,6 +25,3 @@ def test_no_positive_and_unknown_exclusions_are_counted_explicitly():
 def test_undefined_binary_metrics_are_not_silently_zero():
     m = binary_metrics([{"reference": "no", "model": "undetermined"}], "model")
     assert all(m[x] is None for x in ("accuracy", "precision", "recall", "f1", "fpr", "fnr"))
-
-
-

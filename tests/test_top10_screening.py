@@ -70,7 +70,3 @@ def test_selector_requires_complete_unique_slots_and_verbatim_patient_quotes():
     selections[1]["patient_quotes"] = ["Invented symptom"]
     with pytest.raises(AssertionError):
         validate_selection(raw(selections), request, p)
-
-from tools.run_top10_screening import filtered_payload,validate_selection,selector_request
-
-

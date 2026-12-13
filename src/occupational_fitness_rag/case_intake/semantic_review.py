@@ -189,8 +189,7 @@ def promote_grounded_omissions(case, observations, specs, page_ranges=()):
             "subject": "patient",
         }
         for item in observations
-        if item.status == "documented"
-        and case.facts.get(item.field, Fact()).status == "unknown"
+        if item.status == "documented" and case.facts.get(item.field, Fact()).status == "unknown"
     ]
     if not proposals:
         return case, []

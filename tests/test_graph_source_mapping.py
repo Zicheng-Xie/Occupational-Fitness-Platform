@@ -7,7 +7,10 @@ from occupational_fitness_rag.evaluation.graph_worker import map_original_source
 
 def test_original_order_is_retained_while_duplicate_document_hits_are_deduplicated():
     rows = [{"id": 2}, {"id": 1}, {"id": 3}]
-    assert map_original_sources(rows, {"1": ["a"], "2": ["b"], "3": ["b"]}, {"a", "b"}, 5) == ["b", "a"]
+    assert map_original_sources(rows, {"1": ["a"], "2": ["b"], "3": ["b"]}, {"a", "b"}, 5) == [
+        "b",
+        "a",
+    ]
 
 
 def test_unknown_short_id_below_the_top_k_cut_is_still_a_failure():

@@ -437,3 +437,14 @@ def test_blank_pdf_page_is_not_silently_ignored(workflow, tmp_path):
         document.save(path)
     with pytest.raises(ValueError, match="page 2.*OCR"):
         extract_traceable_file(path, workflow.book.field_specs)
+
+
+def test_fast_path_still_binds_sources_without_ranking(workflow):
+    case = extract_traceable_file(
+        ROOT / "data/cases/synthetic_expansion/SYN-EXT-001.txt", workflow.book.field_specs
+    )
+    result, evidence, note = workflow.assess(case)
+    assert result.route == "fast_path"
+    assert evidence.retrieval["ranking_calls"] == 0
+    assert evidence.evidence_items
+    assert note.status == "DRAFT" and note.signed_at is None

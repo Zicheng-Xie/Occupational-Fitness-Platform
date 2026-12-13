@@ -15,43 +15,72 @@ from tools.compare_ledger_encoding import request_pair, validate_rows
 def saved():
     config = {"context_length": 8192, "output_tokens": 2048}
     payload = {
-        "licence_context": "commercial", "modules": ["vision"],
+        "licence_context": "commercial",
+        "modules": ["vision"],
         "nurse_note": "Synthetic fixture with an explicit negative finding.",
         "verified_patient_facts": {
             "vision.diplopia": {"value": False, "patient_quotes": ["No diplopia."]},
         },
-        "guideline_evidence": [{
-            "source_id": "fixture-original", "module": "vision", "section": "fixture",
-            "pdf_page": 1, "printed_page": 1,
-            "source_text": "Synthetic original: a missing prerequisite does not establish permission.",
-        }],
+        "guideline_evidence": [
+            {
+                "source_id": "fixture-original",
+                "module": "vision",
+                "section": "fixture",
+                "pdf_page": 1,
+                "printed_page": 1,
+                "source_text": "Synthetic original: a missing prerequisite does not establish permission.",
+            }
+        ],
     }
     anchor = next(iter(passage_catalogue(payload).values()))
-    review = judgment.ApplicabilityReview.model_validate({"passage_checks": [{
-        "module": "vision", "passage_id": anchor["passage_id"],
-        "fact_fields": ["vision.diplopia"], "statement_type": "background",
-        "applicability": "uncertain", "licence_pathway": "general_information",
-        "prerequisites": [], "numeric_application": "Not applicable",
-        "finding": "information_missing", "conclusion": "Further information is required.",
-    }]})
+    review = judgment.ApplicabilityReview.model_validate(
+        {
+            "passage_checks": [
+                {
+                    "module": "vision",
+                    "passage_id": anchor["passage_id"],
+                    "fact_fields": ["vision.diplopia"],
+                    "statement_type": "background",
+                    "applicability": "uncertain",
+                    "licence_pathway": "general_information",
+                    "prerequisites": [],
+                    "numeric_application": "Not applicable",
+                    "finding": "information_missing",
+                    "conclusion": "Further information is required.",
+                }
+            ]
+        }
+    )
     item = {
-        "payload": payload, "review": review.model_dump(mode="json"),
+        "payload": payload,
+        "review": review.model_dump(mode="json"),
         "reference_outcome": "insufficient_information",
     }
     selected = {"fixture-model/fixture-case": item}
     body = request_pair(config, "fixture-model", payload, review)["field_references"]
     row = {
-        "model": "fixture-model", "case_id": "fixture-case",
-        "mode": "field_references", "repeat": 0, "status": "failed",
-        "experiment_identity": "fixture-identity", "input_sha256": digest(item),
-        "reference_outcome": "insufficient_information", "reference_agreement": False,
+        "model": "fixture-model",
+        "case_id": "fixture-case",
+        "mode": "field_references",
+        "repeat": 0,
+        "status": "failed",
+        "experiment_identity": "fixture-identity",
+        "input_sha256": digest(item),
+        "reference_outcome": "insufficient_information",
+        "reference_agreement": False,
         "initial_request_sha256": digest(body),
-        "initial_request_bytes": len(previous.json_bytes(body)), "model_calls": 1,
-        "attempts": [{
-            "status": "failed", "provider_called": True, "request": body,
-            "request_sha256": digest(body), "request_bytes": len(previous.json_bytes(body)),
-            "error": "Synthetic provider failure retained for review.",
-        }],
+        "initial_request_bytes": len(previous.json_bytes(body)),
+        "model_calls": 1,
+        "attempts": [
+            {
+                "status": "failed",
+                "provider_called": True,
+                "request": body,
+                "request_sha256": digest(body),
+                "request_bytes": len(previous.json_bytes(body)),
+                "error": "Synthetic provider failure retained for review.",
+            }
+        ],
     }
     planned = [("fixture-model", "fixture-case", "field_references", 0)]
     manifest = {"identity": "fixture-identity"}
@@ -64,12 +93,15 @@ def test_valid_failed_condition_remains_recorded_without_becoming_agreement(save
     assert row["status"] == "failed" and not row["reference_agreement"]
 
 
-@pytest.mark.parametrize("field,value", [
-    ("reference_outcome", "meets_unconditional_standard"),
-    ("reference_agreement", True),
-    ("model_calls", 0),
-    ("initial_request_sha256", "changed"),
-])
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("reference_outcome", "meets_unconditional_standard"),
+        ("reference_agreement", True),
+        ("model_calls", 0),
+        ("initial_request_sha256", "changed"),
+    ],
+)
 def test_changed_saved_identity_cost_or_agreement_is_rejected(saved, field, value):
     config, selected, row, planned, manifest = saved
     row[field] = value

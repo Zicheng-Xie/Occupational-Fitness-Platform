@@ -12,7 +12,9 @@ from tools import run_external_graph_retrieval as graph
 
 
 @pytest.mark.parametrize("reason,expected", [("stop", 200), ("length", 502)])
-def test_strict_proxy_preserves_audit_and_only_delivers_complete_output(tmp_path, monkeypatch, reason, expected):
+def test_strict_proxy_preserves_audit_and_only_delivers_complete_output(
+    tmp_path, monkeypatch, reason, expected
+):
     native = {"done": True, "done_reason": reason, "message": {"content": "Entity extraction"}}
 
     class NativeHandler(BaseHTTPRequestHandler):
@@ -34,16 +36,23 @@ def test_strict_proxy_preserves_audit_and_only_delivers_complete_output(tmp_path
     reserve = ThreadingHTTPServer(("127.0.0.1", 0), NativeHandler)
     port = reserve.server_port
     reserve.server_close()
-    config = {"endpoint": f"http://127.0.0.1:{server.server_port}",
-              "audit_endpoint": f"http://127.0.0.1:{port}", "graph_model": "test-model",
-              "embedding_model": "test-embedding", "call_timeout_seconds": 10, "strict_graph_completions": True}
+    config = {
+        "endpoint": f"http://127.0.0.1:{server.server_port}",
+        "audit_endpoint": f"http://127.0.0.1:{port}",
+        "graph_model": "test-model",
+        "embedding_model": "test-embedding",
+        "call_timeout_seconds": 10,
+        "strict_graph_completions": True,
+    }
     monkeypatch.setattr(graph, "verify_runtime", lambda config: None)
     try:
         with graph.AuditProxy(config, tmp_path) as proxy:
             proxy.job = tmp_path
-            request = Request(config["audit_endpoint"] + "/api/chat",
-                              data=json.dumps({"model": "test-model"}).encode(),
-                              headers={"Content-Type": "application/json"})
+            request = Request(
+                config["audit_endpoint"] + "/api/chat",
+                data=json.dumps({"model": "test-model"}).encode(),
+                headers={"Content-Type": "application/json"},
+            )
             try:
                 response = build_opener(ProxyHandler({})).open(request, timeout=10)
             except HTTPError as exc:

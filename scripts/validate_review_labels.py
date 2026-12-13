@@ -83,7 +83,9 @@ def validate(case_form: Path, source_form: Path):
             if row["acceptable_alternative_source_ids"].strip()
             else []
         )
-        if any(expected["module"] not in modules_for_source[source_id] for source_id in alternatives):
+        if any(
+            expected["module"] not in modules_for_source[source_id] for source_id in alternatives
+        ):
             raise ValueError("An alternative source is outside the selected case module")
         case_labels.append(
             {
@@ -151,7 +153,9 @@ def main():
     report = validate(args.cases, args.sources)
     if args.output.exists():
         raise FileExistsError("A reviewed label file already exists; preserve it as a version")
-    args.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    args.output.write_text(
+        json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     print(f"{report['label_status']}: {len(report['cases'])} cases validated")
 
 

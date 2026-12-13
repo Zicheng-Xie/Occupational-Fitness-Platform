@@ -78,9 +78,7 @@ def test_fast_path_keeps_discovery_disabled(workflow):
 
 
 def test_clear_structured_trigger_uses_exact_sources_without_semantic_rag(workflow):
-    text = (ROOT / "data/cases/synthetic_expansion/SYN-EXT-003.txt").read_text(
-        encoding="utf-8"
-    )
+    text = (ROOT / "data/cases/synthetic_expansion/SYN-EXT-003.txt").read_text(encoding="utf-8")
     _, result, evidence, _ = workflow.from_text(text, "CLEAR-STRUCTURED")
     assert result.route == "rag_review"
     assert result.has_red_flag is True

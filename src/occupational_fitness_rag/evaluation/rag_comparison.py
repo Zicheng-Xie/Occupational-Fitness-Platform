@@ -111,11 +111,7 @@ color:#587083}a{color:#225978}</style><main>
 
 def _error_analysis(rows):
     misses = []
-    top_10 = {
-        (row["query_id"], row["method"]): row
-        for row in rows
-        if row["top_k"] == 10
-    }
+    top_10 = {(row["query_id"], row["method"]): row for row in rows if row["top_k"] == 10}
     for row in rows:
         if row["top_k"] != 5 or row["complete_source_coverage"]:
             continue
@@ -220,11 +216,7 @@ def _write_review_queue(path, rows, catalogue):
 
 def _fusion_sensitivity(rows):
     """Replay vector/BM25 ranks with fixed RRF weights; labels score only afterward."""
-    ranked = {
-        (row["query_id"], row["method"]): row
-        for row in rows
-        if row["top_k"] == 10
-    }
+    ranked = {(row["query_id"], row["method"]): row for row in rows if row["top_k"] == 10}
     query_ids = sorted({row["query_id"] for row in rows})
 
     def replay(query_id, rrf_k, vector_weight):
@@ -233,20 +225,13 @@ def _fusion_sensitivity(rows):
             for candidate in ranked[(query_id, method)]["ranked_candidates"]:
                 chunk_id = candidate["chunk_id"]
                 candidates.setdefault(chunk_id, candidate)
-                scores[chunk_id] = scores.get(chunk_id, 0.0) + weight / (
-                    rrf_k + candidate["rank"]
-                )
+                scores[chunk_id] = scores.get(chunk_id, 0.0) + weight / (rrf_k + candidate["rank"])
         # Stable tie order follows the vector ranking, then newly seen BM25 hits.
-        return [
-            candidates[chunk_id]
-            for chunk_id in sorted(scores, key=lambda key: -scores[key])
-        ]
+        return [candidates[chunk_id] for chunk_id in sorted(scores, key=lambda key: -scores[key])]
 
     for query_id in query_ids:
         actual = ranked[(query_id, "hybrid")]["ranked_candidates"]
-        if [c["chunk_id"] for c in replay(query_id, 60, 1.0)] != [
-            c["chunk_id"] for c in actual
-        ]:
+        if [c["chunk_id"] for c in replay(query_id, 60, 1.0)] != [c["chunk_id"] for c in actual]:
             raise ValueError("RRF replay differs from the recorded hybrid ranking")
     summary = []
     for rrf_k in (10, 30, 60, 120):
@@ -255,9 +240,7 @@ def _fusion_sensitivity(rows):
             for query_id in query_ids:
                 expected = ranked[(query_id, "vector")]["expected_source_ids"]
                 top_five = replay(query_id, rrf_k, vector_weight)[:5]
-                metrics.append(
-                    score_sources([item["source_ids"] for item in top_five], expected)
-                )
+                metrics.append(score_sources([item["source_ids"] for item in top_five], expected))
             summary.append(
                 {
                     "rrf_k": rrf_k,

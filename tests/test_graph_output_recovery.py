@@ -9,10 +9,17 @@ from tools.check_graph_output_recovery import expanded_request
 
 
 def call():
-    body = {"model": "qwen", "stream": False, "messages": [{"role": "user", "content": "Exact original."}],
-            "options": {"num_predict": 2048, "num_ctx": 8192, "seed": 0, "temperature": 0}}
-    return {"request": body, "request_sha256": fingerprint(body),
-            "raw_response": json.dumps({"done_reason": "length", "prompt_eval_count": 1200})}
+    body = {
+        "model": "qwen",
+        "stream": False,
+        "messages": [{"role": "user", "content": "Exact original."}],
+        "options": {"num_predict": 2048, "num_ctx": 8192, "seed": 0, "temperature": 0},
+    }
+    return {
+        "request": body,
+        "request_sha256": fingerprint(body),
+        "raw_response": json.dumps({"done_reason": "length", "prompt_eval_count": 1200}),
+    }
 
 
 def test_only_output_budget_changes_in_native_replay():

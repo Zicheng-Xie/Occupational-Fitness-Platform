@@ -29,9 +29,12 @@ def test_review_pack_is_sealed_without_system_labels():
         sources = list(csv.DictReader(stream))
     assert len(sources) == 28
     assert all(not item["reviewed_applicability"] for item in sources)
-    assert json.loads(
-        (ROOT / "data/cases/sealed_review/manifest.json").read_text(encoding="utf-8")
-    )["cases"] == manifest["cases"]
+    assert (
+        json.loads((ROOT / "data/cases/sealed_review/manifest.json").read_text(encoding="utf-8"))[
+            "cases"
+        ]
+        == manifest["cases"]
+    )
 
 
 def test_seal_detects_a_changed_note_fingerprint(monkeypatch):

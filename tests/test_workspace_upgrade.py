@@ -67,7 +67,8 @@ def test_guideline_highlight_view_preserves_original_and_adds_yellow_annotation(
     assert response.headers["content-type"] == "application/pdf"
     with pymupdf.open(stream=BytesIO(response.content), filetype="pdf") as document:
         assert document.page_count == 1
-        annotations = list(document[0].annots() or [])
+        page = document[0]  # Keep the annotation owner alive for PyMuPDF.
+        annotations = list(page.annots() or [])
         assert annotations
         assert annotations[0].type[1] == "Square"
         assert annotations[0].colors["stroke"] == pytest.approx([1.0, 0.72, 0.0])

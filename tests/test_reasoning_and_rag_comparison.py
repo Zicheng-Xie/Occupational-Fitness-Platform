@@ -108,20 +108,21 @@ def test_four_method_comparison_uses_same_module_boundary(tmp_path):
         )
     assert report["clinical_validation"] is False
     errors = json.loads((tmp_path / "comparison/error_analysis.json").read_text(encoding="utf-8"))
-    assert set(errors["misses_by_method"]) == {
-        "vector", "bm25", "hybrid", "graph", "graph_local"
-    }
+    assert set(errors["misses_by_method"]) == {"vector", "bm25", "hybrid", "graph", "graph_local"}
     assert {item["failure_stage"] for item in errors["misses"]} <= {
         "ranking_cutoff",
         "candidate_retrieval",
     }
-    sweep = json.loads((tmp_path / "comparison/fusion_sensitivity.json").read_text(encoding="utf-8"))
+    sweep = json.loads(
+        (tmp_path / "comparison/fusion_sensitivity.json").read_text(encoding="utf-8")
+    )
     assert len(sweep["summary"]) == 28
     baseline = next(
         row for row in sweep["summary"] if row["rrf_k"] == 60 and row["vector_weight"] == 1
     )
     actual = next(
-        row for row in report["summary"]
+        row
+        for row in report["summary"]
         if row["cohort"] == "all" and row["method"] == "hybrid" and row["top_k"] == 5
     )
     assert baseline["source_recall_at_5"] == actual["source_recall"]
@@ -129,7 +130,9 @@ def test_four_method_comparison_uses_same_module_boundary(tmp_path):
     assert graph["full_graphrag"] is False
     assert len([node for node in graph["nodes"] if node["type"] == "verified_source"]) == 28
     assert {edge["kind"] for edge in graph["edges"]} >= {
-        "contains_source", "cites_source", "catalogue_reference"
+        "contains_source",
+        "cites_source",
+        "catalogue_reference",
     }
     assert all(
         candidate["graph_paths"]
@@ -157,9 +160,7 @@ def test_holdout_notes_remain_separate_from_development_queries(tmp_path):
         paragraph for case in development["cases"] for paragraph in case["paragraphs"]
     }
     for item in fixture["cases"]:
-        note = (ROOT / "data/cases/holdout/notes" / f"{item['id']}.txt").read_text(
-            encoding="utf-8"
-        )
+        note = (ROOT / "data/cases/holdout/notes" / f"{item['id']}.txt").read_text(encoding="utf-8")
         assert note.startswith(f"Case ID: {item['id']}\n")
         assert all(paragraph in note for paragraph in item["paragraphs"])
         assert not set(item["paragraphs"]) & development_passages

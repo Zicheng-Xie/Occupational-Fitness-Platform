@@ -14,10 +14,42 @@ from collections import defaultdict
 from occupational_fitness_rag.retrieval.fusion import FusedResult
 
 _STOP = {
-    "a", "an", "and", "are", "as", "at", "be", "by", "commercial", "diabetes",
-    "driver", "driving", "for", "from", "has", "he", "her", "his", "in", "is",
-    "licence", "nurse", "of", "on", "or", "patient", "she", "the", "to", "was",
-    "were", "with", "blackout", "hearing", "hypertension", "vision",
+    "a",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "be",
+    "by",
+    "commercial",
+    "diabetes",
+    "driver",
+    "driving",
+    "for",
+    "from",
+    "has",
+    "he",
+    "her",
+    "his",
+    "in",
+    "is",
+    "licence",
+    "nurse",
+    "of",
+    "on",
+    "or",
+    "patient",
+    "she",
+    "the",
+    "to",
+    "was",
+    "were",
+    "with",
+    "blackout",
+    "hearing",
+    "hypertension",
+    "vision",
 }
 
 
@@ -58,10 +90,7 @@ def graph_manifest(book, catalogue):
         "index_sha256": catalogue.index_sha256,
         "ruleset_sha256": book.sha256,
         "nodes": [{"id": node_id, **nodes[node_id]} for node_id in sorted(nodes)],
-        "edges": [
-            {"from": left, "to": right, "kind": kind}
-            for left, right, kind in sorted(edges)
-        ],
+        "edges": [{"from": left, "to": right, "kind": kind} for left, right, kind in sorted(edges)],
     }
 
 
@@ -69,9 +98,7 @@ def _terms(text):
     # Keep "non-insulin" distinct from insulin; split other clinical compounds.
     text = re.sub(r"\bnon[- ]insulin\b", "noninsulin", text.lower())
     return {
-        token
-        for token in re.findall(r"[a-z0-9]+", text)
-        if len(token) >= 3 and token not in _STOP
+        token for token in re.findall(r"[a-z0-9]+", text) if len(token) >= 3 and token not in _STOP
     }
 
 
@@ -124,9 +151,7 @@ def expand_local_graph(seeds, filtered_documents, book, catalogue, module, query
         if matched:
             for source_id in sources:
                 scores[source_id] += min(0.36, 0.18 * len(matched))
-                paths[source_id].add(
-                    f"rule:{rule['rule_id']}:" + ",".join(sorted(matched))
-                )
+                paths[source_id].add(f"rule:{rule['rule_id']}:" + ",".join(sorted(matched)))
         for left in sources:
             for right in sources:
                 connect(left, right, 0.70, f"shared_rule:{rule['rule_id']}")

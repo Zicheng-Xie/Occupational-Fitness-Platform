@@ -484,7 +484,7 @@ def create_app(config_path: str | None = None, *, output_root=None) -> FastAPI:
             for candidate in item.ranked_candidates
         ]
         rag_execution = RAGExecutionSummary(
-            invoked=bool(result.rag_requests),
+            invoked=evidence.retrieval.get("invoked", bool(result.rag_requests)),
             request_count=len(result.rag_requests),
             backend=evidence.retrieval["backend"],
             embedding_model=evidence.retrieval["embedding_model"],

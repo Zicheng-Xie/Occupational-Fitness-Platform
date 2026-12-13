@@ -24,6 +24,19 @@ CJK = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U0002fa1f]")
 
 # Owner-requested Chinese setup documentation and research displays.
 LOCALIZED_FILES = {
+    "outputs/integrations/github_pre_routing_20261207/integration_notes.txt",
+    "tests/test_q35_direct_d2.py",
+    "tools/build_aftd100_weekly_progress.py",
+    "tools/finish_aftd100_qwen35_9b_q4_top10.py",
+    "tools/retry_aftd100_failed_cases.py",
+    "tools/retry_aftd100_q4_top10_failed7.py",
+    "tools/run_aftd100_paired.py",
+    "tools/run_aftd100_serial_queue.py",
+    "tools/run_qwen38_top10_screening.py",
+    "tools/serve_aftd100_progress.py",
+    "README.md",
+    "docs/d2-workflow-guide.html",
+    "docs/assets/d2-method-overview.json",
     "docs/macos_setup.md",
     "tools/templates/six_experiment_extension.html",
     "tools/run_top10_screening.py",
@@ -42,6 +55,12 @@ LOCALIZED_FILES = {
     "tools/report_seven_local_experiments.py",
 }
 LOCALIZED_PREFIXES = (
+    "outputs/experiments/",
+    "outputs/reproducibility/",
+    "ccfa-workfiles/",
+    "docs/aftd100_",
+    "tools/aftd100_",
+    "data/cases/aftd_guideline_100_20261202/",
     "outputs/experiments/complex_234_refinement_20261029/judgment_statistics_280/",
     "outputs/experiments/complex_234_refinement_20261029/top10_screening/",
     "outputs/experiments/complex_234_refinement_20261029/top10_small_models/",
@@ -92,7 +111,7 @@ def inspect(root):
         "pdf_documents_checked": pdfs,
         "html_documents_checked": html_documents,
         "violations": issues,
-        "scope": "Active UTF-8 product files, decoded JSON, filenames and PDF text. Runtime caches and explicitly localized Mac/research artifacts are excluded.",
+        "scope": "Active UTF-8 product files, decoded JSON, filenames and PDF text. Runtime caches, byte-frozen experiment evidence and explicitly localized Mac/research documentation are excluded.",
     }
 
 

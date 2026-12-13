@@ -68,15 +68,18 @@ class FormSubmission(TextSubmission):
 
     @model_validator(mode="after")
     def require_management_details(self):
-        if any(
-            (
-                self.local_doctor_referral,
-                self.specialist_referral,
-                self.drug_test,
-                self.practical_driver_test,
-                self.other_management,
+        if (
+            any(
+                (
+                    self.local_doctor_referral,
+                    self.specialist_referral,
+                    self.drug_test,
+                    self.practical_driver_test,
+                    self.other_management,
+                )
             )
-        ) and not self.management_details.strip():
+            and not self.management_details.strip()
+        ):
             raise ValueError("Recommended management details are required for selected actions")
         return self
 
@@ -101,15 +104,18 @@ class FinalizeSubmission(BaseModel):
 
     @model_validator(mode="after")
     def require_management_details(self):
-        if any(
-            (
-                self.local_doctor_referral,
-                self.specialist_referral,
-                self.drug_test,
-                self.practical_driver_test,
-                self.other_management,
+        if (
+            any(
+                (
+                    self.local_doctor_referral,
+                    self.specialist_referral,
+                    self.drug_test,
+                    self.practical_driver_test,
+                    self.other_management,
+                )
             )
-        ) and not self.management_details.strip():
+            and not self.management_details.strip()
+        ):
             raise ValueError("Recommended management details are required for selected actions")
         return self
 
@@ -239,9 +245,7 @@ def attach_routes(app):
         if not data.text.strip() or len(set(data.modules)) != len(data.modules):
             raise HTTPException(422, "Enter clinical notes and select each module only once.")
         form_data = data.model_dump(exclude={"case_id", "text", "modules"})
-        return enqueue(
-            data.text.encode("utf-8"), data.case_id, ".txt", data.modules, form_data
-        )
+        return enqueue(data.text.encode("utf-8"), data.case_id, ".txt", data.modules, form_data)
 
     def enqueue(content, case_id, suffix, modules, form_data=None):
         try:

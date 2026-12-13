@@ -415,7 +415,9 @@ def test_reference_ledger_preserves_original_facts_passages_and_all_claims(paylo
     full = build_aggregation_request(CONFIG, "fixture-model", payload, review)
     compact = build_aggregation_request(
         {**CONFIG, "aggregation_ledger_mode": "field_references"},
-        "fixture-model", payload, review,
+        "fixture-model",
+        payload,
+        review,
     )
     full_wire = json.loads(full["messages"][1]["content"])
     wire = json.loads(compact["messages"][1]["content"])
@@ -425,11 +427,11 @@ def test_reference_ledger_preserves_original_facts_passages_and_all_claims(paylo
     assert wire["verified_patient_facts"]["blackout.documented_count"]["value"] == 0
     for short, original in zip(
         wire["proposed_applicability_ledger"],
-        full_wire["proposed_applicability_ledger"], strict=True,
+        full_wire["proposed_applicability_ledger"],
+        strict=True,
     ):
         assert short == {
-            key: value for key, value in original.items()
-            if key != "referenced_patient_values"
+            key: value for key, value in original.items() if key != "referenced_patient_values"
         }
         assert all(field in wire["verified_patient_facts"] for field in short["fact_fields"])
     assert wire["ledger_sha256"] == full_wire["ledger_sha256"]
@@ -447,7 +449,9 @@ def test_reference_ledger_removes_repeated_long_quotes_without_truncation(payloa
     full = build_aggregation_request(CONFIG, "fixture-model", payload, review)
     compact = build_aggregation_request(
         {**CONFIG, "aggregation_ledger_mode": "field_references"},
-        "fixture-model", payload, review,
+        "fixture-model",
+        payload,
+        review,
     )
     assert len(json.dumps(compact).encode()) < len(json.dumps(full).encode()) - 4000
     wire = json.loads(compact["messages"][1]["content"])
@@ -459,13 +463,19 @@ def test_unknown_ledger_mode_fails_before_inference(payload):
     with pytest.raises(ValueError, match="materialization mode"):
         build_aggregation_request(
             {**CONFIG, "aggregation_ledger_mode": "unexpected"},
-            "fixture-model", payload, review_for(payload),
+            "fixture-model",
+            payload,
+            review_for(payload),
         )
 
 
 def test_source_bound_checks_bind_identity_without_changing_the_model_outcome(payload):
     review = review_for(payload)
-    config = {**CONFIG, "aggregation_ledger_mode": "field_references", "judgment_guidance": "source_bound_v1"}
+    config = {
+        **CONFIG,
+        "aggregation_ledger_mode": "field_references",
+        "judgment_guidance": "source_bound_v1",
+    }
     request = build_aggregation_request(config, "fixture-model", payload, review)
     schema = request["format"]["$defs"]["PassageCheck"]["properties"]
     assert schema["passage_slot"]["enum"] == ["P1", "P2"]
@@ -484,7 +494,10 @@ def test_source_bound_checks_bind_identity_without_changing_the_model_outcome(pa
     assert answer.assessment_outcome == "may_meet_conditional_standard"
     assert answer.criterion_checks[0].module == "vision"
     assert answer.criterion_checks[0].source_id == payload["guideline_evidence"][0]["source_id"]
-    assert answer.criterion_checks[0].guideline_quote == payload["guideline_evidence"][0]["source_text"]
+    assert (
+        answer.criterion_checks[0].guideline_quote
+        == payload["guideline_evidence"][0]["source_text"]
+    )
     assert raw == before
     with pytest.raises(ValueError):
         parse_aggregation_response(raw, payload, review)
@@ -505,4 +518,6 @@ def test_source_bound_checks_reject_unauthorized_source_and_fact_changes(payload
     else:
         check["fact_fields"] = ["unknown.fact"]
     with pytest.raises(ValueError, match="slot|program-bound|unverified"):
-        parse_aggregation_response(raw_response(proposed), payload, review, config={"judgment_guidance": "source_bound_v1"})
+        parse_aggregation_response(
+            raw_response(proposed), payload, review, config={"judgment_guidance": "source_bound_v1"}
+        )

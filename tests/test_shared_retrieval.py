@@ -9,13 +9,30 @@ from tools.run_shared_retrieval import rank_method
 
 
 def test_dense_sparse_and_rrf_are_distinct_rankings_on_the_same_filtered_inputs():
-    docs = [StoredDocument("a", "keyword", {"module": "vision"}),
-            StoredDocument("b", "semantic", {"module": "vision"}),
-            StoredDocument("outside", "keyword keyword", {"module": "hearing"})]
+    docs = [
+        StoredDocument("a", "keyword", {"module": "vision"}),
+        StoredDocument("b", "semantic", {"module": "vision"}),
+        StoredDocument("outside", "keyword keyword", {"module": "hearing"}),
+    ]
     vectors = [[0, 1], [1, 0], [1, 0]]
     units = {d.chunk_id: {"module": d.metadata["module"]} for d in docs}
+
     def ids(method):
-        return [r["source_id"] for r in rank_method("keyword", "vision", method, docs, vectors, [1, 0], units, SimpleNamespace(rules=[]), 10)]
+        return [
+            r["source_id"]
+            for r in rank_method(
+                "keyword",
+                "vision",
+                method,
+                docs,
+                vectors,
+                [1, 0],
+                units,
+                SimpleNamespace(rules=[]),
+                10,
+            )
+        ]
+
     assert ids("vector") == ["b", "a"]
     assert ids("bm25") == ["a"]
     assert set(ids("hybrid")) == {"a", "b"}

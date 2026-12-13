@@ -11,29 +11,46 @@ from tools.prepare_six_method_inputs import METHODS, prepare_queries
 @pytest.fixture
 def inputs():
     payload = {
-        "licence_context": "commercial", "modules": ["hypertension", "hearing"],
+        "licence_context": "commercial",
+        "modules": ["hypertension", "hearing"],
         "nurse_note": "An unverified family-history statement must not enter the query.",
         "verified_patient_facts": {
             "cardiovascular.persistent_systolic": {
-                "value": 0, "patient_quotes": ["Synthetic explicitly recorded zero."],
+                "value": 0,
+                "patient_quotes": ["Synthetic explicitly recorded zero."],
             },
             "hearing.screening_concern": {
-                "value": False, "patient_quotes": ["Synthetic screening concern absent."],
+                "value": False,
+                "patient_quotes": ["Synthetic screening concern absent."],
             },
         },
-        "guideline_evidence": [{
-            "source_id": "REFERENCE_SOURCE_SENTINEL", "source_text": "Historical result.",
-            "module": "hearing", "section": "fixture", "pdf_page": 1, "printed_page": 1,
-        }],
+        "guideline_evidence": [
+            {
+                "source_id": "REFERENCE_SOURCE_SENTINEL",
+                "source_text": "Historical result.",
+                "module": "hearing",
+                "section": "fixture",
+                "pdf_page": 1,
+                "printed_page": 1,
+            }
+        ],
     }
-    data = {"fixture-case": {
-        "payload": payload, "reference_outcome": "REFERENCE_OUTCOME_SENTINEL",
-        "rule_outcome": "RULE_OUTCOME_SENTINEL",
-    }}
-    snapshot = {"identity": "fact-version", "cases": {"fixture-case": {
-        "sensitivity_patient_identity": patient_identity(payload),
-        "sensitivity_verified_patient_facts": deepcopy(payload["verified_patient_facts"]),
-    }}}
+    data = {
+        "fixture-case": {
+            "payload": payload,
+            "reference_outcome": "REFERENCE_OUTCOME_SENTINEL",
+            "rule_outcome": "RULE_OUTCOME_SENTINEL",
+        }
+    }
+    snapshot = {
+        "identity": "fact-version",
+        "cases": {
+            "fixture-case": {
+                "sensitivity_patient_identity": patient_identity(payload),
+                "sensitivity_verified_patient_facts": deepcopy(payload["verified_patient_facts"]),
+            }
+        },
+    }
     return data, snapshot, {"corpus_sha256": "corpus-version"}
 
 
@@ -60,7 +77,9 @@ def test_changed_source_literal_inputs_or_case_inventory_are_rejected(inputs, ch
     elif change == "private":
         data["fixture-case"]["payload"]["licence_context"] = "private"
     else:
-        fact = data["fixture-case"]["payload"]["verified_patient_facts"]["hearing.screening_concern"]
+        fact = data["fixture-case"]["payload"]["verified_patient_facts"][
+            "hearing.screening_concern"
+        ]
         if change == "changed_value":
             fact["value"] = True
         else:

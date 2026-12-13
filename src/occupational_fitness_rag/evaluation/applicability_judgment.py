@@ -383,7 +383,9 @@ def build_aggregation_request(config, model, payload, review):
         from occupational_fitness_rag.evaluation.numeric_support import numeric_relations
 
         wire["source_numeric_relations"] = numeric_relations(payload)
-        wire["numeric_support_status"] = "Exact arithmetic only; clinical applicability is unverified"
+        wire["numeric_support_status"] = (
+            "Exact arithmetic only; clinical applicability is unverified"
+        )
         for index, source in enumerate(wire["guideline_evidence"], 1):
             source["final_check_slot"] = f"P{index}"
         body["messages"][1]["content"] = json.dumps(wire, ensure_ascii=False)
@@ -393,7 +395,8 @@ def build_aggregation_request(config, model, payload, review):
             schema["properties"].pop(field)
             schema["required"].remove(field)
         schema["properties"]["passage_slot"] = {
-            "type": "string", "enum": [f"P{i}" for i in range(1, len(wire["guideline_evidence"]) + 1)],
+            "type": "string",
+            "enum": [f"P{i}" for i in range(1, len(wire["guideline_evidence"]) + 1)],
         }
         schema["required"].insert(0, "passage_slot")
     return body

@@ -41,3 +41,7 @@ def test_numbered_selection_binds_exact_original_without_model_quotes():
     raw["message"]["content"] = json.dumps(content)
     with pytest.raises(AssertionError):
         bind(raw, request, p)
+
+from tools.retry_top10_selection_indices import request_for,bind
+
+

@@ -140,8 +140,12 @@ missing_information, or an empty list if none. Clinical review remains pending.
 class CriterionCheck(BaseModel):
     model_config = ConfigDict(extra="forbid")
     finding: Literal[
-        "unconditional_satisfied", "conditional_qualified", "temporary_restriction",
-        "both_pathways_excluded", "unconditional_excluded", "information_missing",
+        "unconditional_satisfied",
+        "conditional_qualified",
+        "temporary_restriction",
+        "both_pathways_excluded",
+        "unconditional_excluded",
+        "information_missing",
         "not_applicable",
     ]
     comment: str = Field(min_length=1, max_length=600)
@@ -155,9 +159,12 @@ class Check(CriterionCheck):
 
 class PairedCheck(CriterionCheck):
     finding: Literal[
-        "meets_unconditional_criterion", "meets_conditional_criterion",
-        "temporary_restriction_applies", "both_pathways_are_excluded",
-        "unconditional_restriction_applies", "required_evidence_missing",
+        "meets_unconditional_criterion",
+        "meets_conditional_criterion",
+        "temporary_restriction_applies",
+        "both_pathways_are_excluded",
+        "unconditional_restriction_applies",
+        "required_evidence_missing",
     ]
     comment: str = Field(min_length=1, max_length=400)
     patient_sentence: int = Field(ge=0)
@@ -169,8 +176,11 @@ class Review(BaseModel):
     checks: list[Check] = Field(min_length=1, max_length=6)
     fitness: Literal["yes", "no", "undetermined"]
     outcome: Literal[
-        "meets_unconditional_standard", "may_meet_conditional_standard",
-        "temporarily_unfit", "does_not_meet_standard", "insufficient_information",
+        "meets_unconditional_standard",
+        "may_meet_conditional_standard",
+        "temporarily_unfit",
+        "does_not_meet_standard",
+        "insufficient_information",
     ]
     explanation: str = Field(min_length=20, max_length=2500)
     missing_information: list[str] = Field(max_length=12)
@@ -218,10 +228,10 @@ class ReviewOutputError(ValueError):
 def reference_audit(source_ids, units):
     """Resolve explicit section links independently of a target's retrieval rank.
 
-Curated related-source edges are not treated as explicit section dependencies.
-Self references are skipped. A section must be supplied in full at unit level;
-partial section coverage is recorded rather than mistaken for a complete chapter.
-"""
+    Curated related-source edges are not treated as explicit section dependencies.
+    Self references are skipped. A section must be supplied in full at unit level;
+    partial section coverage is recorded rather than mistaken for a complete chapter.
+    """
     supplied = set(source_ids)
     links = []
     for sid in source_ids:
@@ -232,23 +242,35 @@ partial section coverage is recorded rather than mistaken for a complete chapter
             if section == source["section"]:
                 continue
             targets = [
-                u["source_id"] for u in units.values()
+                u["source_id"]
+                for u in units.values()
                 if (u["section"] == section or u["section"].startswith(section + "."))
                 and u.get("licence_context") in {"commercial", "shared"}
                 and u["source_id"] != sid
             ]
             missing = [target for target in targets if target not in supplied]
-            links.append({
-                "from_source_id": sid, "section": section,
-                "available_target_ids": targets, "missing_target_ids": missing,
-                "status": "outside_frozen_corpus" if not targets else
-                "not_fully_supplied" if missing else "available_units_supplied",
-            })
+            links.append(
+                {
+                    "from_source_id": sid,
+                    "section": section,
+                    "available_target_ids": targets,
+                    "missing_target_ids": missing,
+                    "status": "outside_frozen_corpus"
+                    if not targets
+                    else "not_fully_supplied"
+                    if missing
+                    else "available_units_supplied",
+                }
+            )
     return links
 
 
 def build_payload(query, ranking, units, top_k=5, evidence_mode="strict_topk"):
-    if top_k not in {5, 10} or evidence_mode not in {"strict_topk", "explicit_references", PAIRED_MODE}:
+    if top_k not in {5, 10} or evidence_mode not in {
+        "strict_topk",
+        "explicit_references",
+        PAIRED_MODE,
+    }:
         raise ValueError("Unsupported evidence selection")
     if ranking["status"] != "completed" or ranking["query_id"] != query["query_id"]:
         raise ValueError("A completed matching retrieval observation is required")
@@ -283,19 +305,29 @@ def build_payload(query, ranking, units, top_k=5, evidence_mode="strict_topk"):
         text = u["evidence_text"]
         if u.get("text_sha256") != sha256_bytes(text.encode()):
             raise ValueError("Original evidence text fingerprint differs")
-        evidence.append({
-            "source_slot": slot, "source_id": sid, "source_text": text,
-            "module": u["module"], "section": u["section"], "pdf_page": u["pdf_page"],
-            "printed_page": u["printed_page"], "text_sha256": u["text_sha256"],
-            "licence_context": u["licence_context"],
-            "role": "retrieved_topk" if sid in original_ids else "explicit_reference",
-        })
+        evidence.append(
+            {
+                "source_slot": slot,
+                "source_id": sid,
+                "source_text": text,
+                "module": u["module"],
+                "section": u["section"],
+                "pdf_page": u["pdf_page"],
+                "printed_page": u["printed_page"],
+                "text_sha256": u["text_sha256"],
+                "licence_context": u["licence_context"],
+                "role": "retrieved_topk" if sid in original_ids else "explicit_reference",
+            }
+        )
     payload = {
         "case_id": query["case_id"],
         "assessment_scope": query.get("assessment_scope", [query["module"]]),
-        "licence_context": "commercial", "nurse_note": query["query"],
-        "requested_top_k": top_k, "retrieved_source_ids": original_ids,
-        "evidence_mode": evidence_mode, "reference_expansion": expansion,
+        "licence_context": "commercial",
+        "nurse_note": query["query"],
+        "requested_top_k": top_k,
+        "retrieved_source_ids": original_ids,
+        "evidence_mode": evidence_mode,
+        "reference_expansion": expansion,
         "cross_reference_audit": reference_audit(ids, units),
         "guideline_evidence": evidence,
     }
@@ -305,7 +337,8 @@ def build_payload(query, ranking, units, top_k=5, evidence_mode="strict_topk"):
         note = query["query"]
         notice = re.match(
             r"\s*Synthetic (?:validation )?nurse note(?: for software testing)?\. No real patient data\.\s*",
-            note, flags=re.IGNORECASE,
+            note,
+            flags=re.IGNORECASE,
         )
         start = notice.end() if notice else 0
         if start:
@@ -333,11 +366,20 @@ def case_observation(case_id, queries, rankings, method):
                     ids.append(sid)
     qid = "CASE:" + case_id
     return (
-        {"query_id": qid, "case_id": case_id, "module": "all_requested",
-         "assessment_scope": [q["module"] for q in scopes], "query": scopes[0]["query"]},
-        {"query_id": qid, "status": "completed", "source_ids": ids[:10],
-         "allocation": "Module round-robin over actual rankings; whole originals only",
-         "module_query_ids": [q["query_id"] for q in scopes]},
+        {
+            "query_id": qid,
+            "case_id": case_id,
+            "module": "all_requested",
+            "assessment_scope": [q["module"] for q in scopes],
+            "query": scopes[0]["query"],
+        },
+        {
+            "query_id": qid,
+            "status": "completed",
+            "source_ids": ids[:10],
+            "allocation": "Module round-robin over actual rankings; whole originals only",
+            "module_query_ids": [q["query_id"] for q in scopes],
+        },
     )
 
 
@@ -358,10 +400,12 @@ def llama_token_counter(info):
         r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}|"
         r" ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+"
     )
-    tokenizer.pre_tokenizer = pre_tokenizers.Sequence([
-        pre_tokenizers.Split(Regex(pattern), behavior="isolated"),
-        pre_tokenizers.ByteLevel(add_prefix_space=False, use_regex=False),
-    ])
+    tokenizer.pre_tokenizer = pre_tokenizers.Sequence(
+        [
+            pre_tokenizers.Split(Regex(pattern), behavior="isolated"),
+            pre_tokenizers.ByteLevel(add_prefix_space=False, use_regex=False),
+        ]
+    )
     return lambda text: len(tokenizer.encode(text, add_special_tokens=False).ids)
 
 
@@ -371,8 +415,9 @@ def patient_paragraphs(text):
     start = 0
     for end in [m.end() for m in re.finditer(r"\n\s*\n", text)] + [len(text)]:
         if end > start:
-            spans.append({"paragraph": len(spans) + 1, "start": start, "end": end,
-                          "text": text[start:end]})
+            spans.append(
+                {"paragraph": len(spans) + 1, "start": start, "end": end, "text": text[start:end]}
+            )
             start = end
     return spans
 
@@ -381,21 +426,31 @@ def patient_sentences(text, start=0):
     """Keep exact sentence spans, including their original separators."""
     separators = re.compile(r"\n+|(?<=[.!?])[^\S\n]+|(?<=[。！？])[^\S\n]*")
     boundaries = [
-        m.end() for m in separators.finditer(text, start)
-        if not re.search(r"(?:\b(?:Dr|Mr|Mrs|Ms|Prof|vs|e\.g|i\.e)\.|\b[A-Z]\.)$",
-                         text[max(0, m.start() - 12):m.start()])
+        m.end()
+        for m in separators.finditer(text, start)
+        if not re.search(
+            r"(?:\b(?:Dr|Mr|Mrs|Ms|Prof|vs|e\.g|i\.e)\.|\b[A-Z]\.)$",
+            text[max(0, m.start() - 12) : m.start()],
+        )
     ]
     sentences = []
     for end in boundaries + [len(text)]:
         if not text[start:end].strip():
             continue
-        sentences.append({"sentence": len(sentences) + 1, "start": start, "end": end,
-                          "text": text[start:end],
-                          "candidate_source_slots": list(range(2 * len(sentences) + 1,
-                                                             min(2 * len(sentences) + 3, 11)))})
+        sentences.append(
+            {
+                "sentence": len(sentences) + 1,
+                "start": start,
+                "end": end,
+                "text": text[start:end],
+                "candidate_source_slots": list(
+                    range(2 * len(sentences) + 1, min(2 * len(sentences) + 3, 11))
+                ),
+            }
+        )
         start = end
     if sentences:
-        sentences[-1]["text"] = text[sentences[-1]["start"]:]
+        sentences[-1]["text"] = text[sentences[-1]["start"] :]
         sentences[-1]["end"] = len(text)
     return sentences
 
@@ -416,9 +471,7 @@ def numbered_guideline(payload):
                     flags=re.IGNORECASE,
                 )
             }
-        ends = {m.end() for m in re.finditer(
-            r"(?<=[.!?;])\s+|\n[ \t]*\n|\n(?=[ \t]*[•●])", text
-        )}
+        ends = {m.end() for m in re.finditer(r"(?<=[.!?;])\s+|\n[ \t]*\n|\n(?=[ \t]*[•●])", text)}
         clauses = []
         start, pathway = 0, None
         for end in sorted(ends | headings.keys() | {len(text)}):
@@ -441,22 +494,26 @@ def numbered_guideline(payload):
         if clauses and start < len(text):
             clauses[-1]["text"] += text[start:]
             index[-1][1]["end"] = len(text)
-        originals.append({**{k: v for k, v in source.items() if k != "source_text"},
-                          "clauses": clauses})
+        originals.append(
+            {**{k: v for k, v in source.items() if k != "source_text"}, "clauses": clauses}
+        )
     return originals, index
 
 
-def build_request(payload, model, context_length, output_tokens=1536, count_tokens=None,
-                  repair_feedback=None):
+def build_request(
+    payload, model, context_length, output_tokens=1536, count_tokens=None, repair_feedback=None
+):
     paired = review_protocol(payload) == PAIRED_PROTOCOL
-    check_name, patient_key = ("PairedCheck", "patient_sentence") if paired else (
-        "Check", "patient_paragraph"
+    check_name, patient_key = (
+        ("PairedCheck", "patient_sentence") if paired else ("Check", "patient_paragraph")
     )
     schema = (PairedReview if paired else Review).model_json_schema()
     if paired:
         originals, clause_index = numbered_guideline(payload)
         schema["$defs"][check_name]["properties"]["guideline_clause"]["maximum"] = len(clause_index)
-        schema["properties"]["checks"]["maxItems"] = min(6, max(3, len(payload["assessment_scope"])))
+        schema["properties"]["checks"]["maxItems"] = min(
+            6, max(3, len(payload["assessment_scope"]))
+        )
     else:
         schema["$defs"][check_name]["properties"]["source_slot"]["maximum"] = len(
             payload["guideline_evidence"]
@@ -474,10 +531,14 @@ def build_request(payload, model, context_length, output_tokens=1536, count_toke
             props["applicability"] = {"type": "string", "enum": [applicability]}
             props[patient_key]["minimum"] = 0 if applicability == "unresolved" else 1
             if applicability == "established":
-                props["finding"]["enum"] = [value for value in props["finding"]["enum"]
-                                             if value not in {"information_missing", "not_applicable"}]
+                props["finding"]["enum"] = [
+                    value
+                    for value in props["finding"]["enum"]
+                    if value not in {"information_missing", "not_applicable"}
+                ]
             variants.append(branch)
         schema["$defs"][check_name] = {"anyOf": variants}
+
     # Titles are presentation metadata, not validation. Remove them rather than
     # sacrificing original evidence or the reserved generation space.
     def remove_titles(value):
@@ -493,8 +554,11 @@ def build_request(payload, model, context_length, output_tokens=1536, count_toke
         wire["guideline_evidence"] = originals
         slots = {source["source_id"]: source["source_slot"] for source in originals}
         wire["cross_reference_audit"] = [
-            {"from_source_slot": slots[link["from_source_id"]], "section": link["section"],
-             "status": link["status"]}
+            {
+                "from_source_slot": slots[link["from_source_id"]],
+                "section": link["section"],
+                "status": link["status"],
+            }
             for link in payload["cross_reference_audit"]
         ]
     else:
@@ -514,11 +578,17 @@ def build_request(payload, model, context_length, output_tokens=1536, count_toke
             "No original was truncated. Select a model with a larger native context."
         )
     body = {
-        "model": model, "stream": False, "format": schema, "keep_alive": "5m",
-        "options": {"temperature": 0, "seed": 0, "num_ctx": context_length,
-                    "num_predict": output_tokens},
-        "messages": [{"role": "system", "content": system},
-                     {"role": "user", "content": content}],
+        "model": model,
+        "stream": False,
+        "format": schema,
+        "keep_alive": "5m",
+        "options": {
+            "temperature": 0,
+            "seed": 0,
+            "num_ctx": context_length,
+            "num_predict": output_tokens,
+        },
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}],
     }
     if model.startswith("qwen"):
         body["think"] = False
@@ -546,10 +616,13 @@ def parse_review(raw, payload, request):
     validate_completion(raw, request)
     paired = review_protocol(payload) == PAIRED_PROTOCOL
     try:
-        proposal = (PairedReview if paired else Review).model_validate_json(raw["message"]["content"])
+        proposal = (PairedReview if paired else Review).model_validate_json(
+            raw["message"]["content"]
+        )
     except ValidationError as exc:
-        raise ReviewOutputError("invalid_output_schema",
-                                "The model response does not match the assessment schema") from exc
+        raise ReviewOutputError(
+            "invalid_output_schema", "The model response does not match the assessment schema"
+        ) from exc
     resolved = []
     passages = payload["patient_sentences"] if paired else patient_paragraphs(payload["nurse_note"])
     if paired:
@@ -559,60 +632,91 @@ def parse_review(raw, payload, request):
             finding = PAIRED_FINDINGS[check.finding]
             applicability = "unresolved" if finding == "information_missing" else "established"
             if check.guideline_clause > len(clause_index):
-                raise ReviewOutputError("unknown_guideline_reference",
-                                        "Model cited an unavailable guideline clause", number)
+                raise ReviewOutputError(
+                    "unknown_guideline_reference",
+                    "Model cited an unavailable guideline clause",
+                    number,
+                )
             source, guideline_span, pathway = clause_index[check.guideline_clause - 1]
         else:
             applicability = check.applicability
             finding = check.finding
             if check.source_slot > len(payload["guideline_evidence"]):
-                raise ReviewOutputError("unknown_guideline_reference",
-                                        "Model cited an unavailable original", number)
+                raise ReviewOutputError(
+                    "unknown_guideline_reference", "Model cited an unavailable original", number
+                )
             source = payload["guideline_evidence"][check.source_slot - 1]
             guideline_span = {"start": 0, "end": len(source["source_text"])}
             pathway = None
         patient_index = check.patient_sentence if paired else check.patient_paragraph
         if patient_index > len(passages):
-            raise ReviewOutputError("unknown_patient_reference",
-                                    "Model cited unavailable patient wording", number)
+            raise ReviewOutputError(
+                "unknown_patient_reference", "Model cited unavailable patient wording", number
+            )
         paragraph = passages[patient_index - 1] if patient_index else None
         if applicability == "established" and paragraph is None:
-            raise ReviewOutputError("missing_patient_reference",
-                                    "Established applicability has no original patient quotation", number)
-        constrained = paired or bool(request.get("format", {}).get("$defs", {}).get("Check", {}).get("anyOf"))
+            raise ReviewOutputError(
+                "missing_patient_reference",
+                "Established applicability has no original patient quotation",
+                number,
+            )
+        constrained = paired or bool(
+            request.get("format", {}).get("$defs", {}).get("Check", {}).get("anyOf")
+        )
         if constrained and paragraph is None and applicability != "unresolved":
-            raise ReviewOutputError("missing_patient_reference",
-                                    "Only an unresolved check may omit the patient reference", number)
-        if constrained and applicability == "established" and finding in {
-            "information_missing", "not_applicable"
-        }:
-            raise ReviewOutputError("inconsistent_applicability",
-                                    "An established check has an unresolved or inapplicable finding", number)
-        resolved.append({**check.model_dump(), "source_id": source["source_id"],
-                         "finding": finding,
-                         "applicability": applicability,
-                         "module": source["module"],
-                         "guideline_pathway": pathway,
-                         "source_slot": source["source_slot"],
-                         "pdf_page": source["pdf_page"], "section": source["section"],
-                         "guideline_quote": source["source_text"][guideline_span["start"]:guideline_span["end"]],
-                         "patient_quote": paragraph["text"] if paragraph else "",
-                         "guideline_span": guideline_span,
-                         "patient_span": {"start": paragraph["start"], "end": paragraph["end"]}
-                         if paragraph else None})
+            raise ReviewOutputError(
+                "missing_patient_reference",
+                "Only an unresolved check may omit the patient reference",
+                number,
+            )
+        if (
+            constrained
+            and applicability == "established"
+            and finding in {"information_missing", "not_applicable"}
+        ):
+            raise ReviewOutputError(
+                "inconsistent_applicability",
+                "An established check has an unresolved or inapplicable finding",
+                number,
+            )
+        resolved.append(
+            {
+                **check.model_dump(),
+                "source_id": source["source_id"],
+                "finding": finding,
+                "applicability": applicability,
+                "module": source["module"],
+                "guideline_pathway": pathway,
+                "source_slot": source["source_slot"],
+                "pdf_page": source["pdf_page"],
+                "section": source["section"],
+                "guideline_quote": source["source_text"][
+                    guideline_span["start"] : guideline_span["end"]
+                ],
+                "patient_quote": paragraph["text"] if paragraph else "",
+                "guideline_span": guideline_span,
+                "patient_span": {"start": paragraph["start"], "end": paragraph["end"]}
+                if paragraph
+                else None,
+            }
+        )
     warnings = []
     expected = {
-        "meets_unconditional_standard": "yes", "may_meet_conditional_standard": "yes",
-        "temporarily_unfit": "no", "does_not_meet_standard": "no",
+        "meets_unconditional_standard": "yes",
+        "may_meet_conditional_standard": "yes",
+        "temporarily_unfit": "no",
+        "does_not_meet_standard": "no",
         "insufficient_information": "no" if paired else "undetermined",
     }
     if proposal.fitness != expected[proposal.outcome]:
         warnings.append("Fitness answer conflicts with the model outcome category")
     findings = {c["finding"] for c in resolved if c["applicability"] == "established"}
-    required = {"meets_unconditional_standard": "unconditional_satisfied",
-                "may_meet_conditional_standard": "conditional_qualified",
-                "temporarily_unfit": "temporary_restriction",
-                "does_not_meet_standard": "both_pathways_excluded"}
+    required = {
+        "meets_unconditional_standard": "unconditional_satisfied",
+        "may_meet_conditional_standard": "conditional_qualified",
+        "temporarily_unfit": "temporary_restriction",
+        "does_not_meet_standard": "both_pathways_excluded",
+    }
     if proposal.outcome in required and required[proposal.outcome] not in findings:
         warnings.append("Model outcome has no matching established criterion check")
     if paired:
@@ -622,29 +726,41 @@ def parse_review(raw, payload, request):
         ):
             warnings.append("Evidence gap requires an unresolved check and the missing fact")
         if proposal.outcome == "insufficient_information" and findings & {
-            "temporary_restriction", "both_pathways_excluded"
+            "temporary_restriction",
+            "both_pathways_excluded",
         }:
             warnings.append("A supported restriction must be reflected in the outcome")
         if proposal.outcome == "insufficient_information":
-            conditional_gaps = {c["module"] for c in resolved
-                                if c["finding"] == "information_missing"
-                                and c["guideline_pathway"] == "conditional"}
-            unconditional_barriers = {c["module"] for c in resolved
-                                      if c["finding"] in {"information_missing", "unconditional_excluded"}
-                                      and c["guideline_pathway"] != "conditional"}
+            conditional_gaps = {
+                c["module"]
+                for c in resolved
+                if c["finding"] == "information_missing" and c["guideline_pathway"] == "conditional"
+            }
+            unconditional_barriers = {
+                c["module"]
+                for c in resolved
+                if c["finding"] in {"information_missing", "unconditional_excluded"}
+                and c["guideline_pathway"] != "conditional"
+            }
             if conditional_gaps - unconditional_barriers:
-                warnings.append("A missing conditional criterion does not establish an unconditional barrier")
+                warnings.append(
+                    "A missing conditional criterion does not establish an unconditional barrier"
+                )
         if proposal.fitness == "yes":
             supported_modules = {
-                c["module"] for c in resolved
+                c["module"]
+                for c in resolved
                 if c["finding"] in {"unconditional_satisfied", "conditional_qualified"}
             }
             conflicting = {"temporary_restriction", "both_pathways_excluded"}
             if proposal.outcome == "meets_unconditional_standard":
                 conflicting.add("unconditional_excluded")
-            if (set(payload["assessment_scope"]) - supported_modules
-                or findings & conflicting or any(s.strip() for s in proposal.missing_information)
-                or any(c["finding"] == "information_missing" for c in resolved)):
+            if (
+                set(payload["assessment_scope"]) - supported_modules
+                or findings & conflicting
+                or any(s.strip() for s in proposal.missing_information)
+                or any(c["finding"] == "information_missing" for c in resolved)
+            ):
                 warnings.append("Affirmative screen has a decisive gap or conflicting criterion")
         if warnings:
             raise ReviewOutputError("inconsistent_binary_review", "; ".join(warnings))
@@ -652,9 +768,13 @@ def parse_review(raw, payload, request):
         link["status"] != "available_units_supplied" for link in payload["cross_reference_audit"]
     ):
         warnings.append("Affirmative proposal requires review of unresolved section references")
-    return {**proposal.model_dump(), "checks": resolved,
-            "validation_warnings": warnings, "clinical_review_status": "pending",
-            "citation_check": "Selected original passages resolved by application; support requires review"}
+    return {
+        **proposal.model_dump(),
+        "checks": resolved,
+        "validation_warnings": warnings,
+        "clinical_review_status": "pending",
+        "citation_check": "Selected original passages resolved by application; support requires review",
+    }
 
 
 def call_review(endpoint, request):
@@ -662,5 +782,12 @@ def call_review(endpoint, request):
 
 
 def condition_identity(condition, payload, request, model_digest):
-    return digest({"protocol": review_protocol(payload), "condition": condition, "payload": payload,
-                   "request": request, "model_digest": model_digest})
+    return digest(
+        {
+            "protocol": review_protocol(payload),
+            "condition": condition,
+            "payload": payload,
+            "request": request,
+            "model_digest": model_digest,
+        }
+    )

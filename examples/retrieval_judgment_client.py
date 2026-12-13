@@ -9,11 +9,19 @@ from urllib.request import Request, urlopen
 
 
 def submit(query_id, method, dataset="refinement", top_k=5, model="llama3:8b"):
-    condition = {"dataset": dataset, "query_id": query_id, "method": method,
-                 "top_k": top_k, "model": model, "evidence_mode": "strict_topk"}
-    request = Request("http://127.0.0.1:8781/api/reviews",
-                      data=json.dumps(condition).encode(),
-                      headers={"Content-Type": "application/json"})
+    condition = {
+        "dataset": dataset,
+        "query_id": query_id,
+        "method": method,
+        "top_k": top_k,
+        "model": model,
+        "evidence_mode": "strict_topk",
+    }
+    request = Request(
+        "http://127.0.0.1:8781/api/reviews",
+        data=json.dumps(condition).encode(),
+        headers={"Content-Type": "application/json"},
+    )
     with urlopen(request, timeout=30) as response:
         return json.load(response)
 

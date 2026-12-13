@@ -294,9 +294,7 @@ class OccupationalFitnessWorkflow:
             }
             if any(field.split(".", 1)[0] not in module_codes for field in advice.fact_fields):
                 continue
-            fact_modules = {
-                module_codes[field.split(".", 1)[0]] for field in advice.fact_fields
-            }
+            fact_modules = {module_codes[field.split(".", 1)[0]] for field in advice.fact_fields}
             source_modules = {source_id.split("-")[1] for source_id in advice.source_ids}
             if not source_modules <= fact_modules:
                 continue
@@ -361,9 +359,7 @@ class OccupationalFitnessWorkflow:
         judgment = judgment.model_copy(
             update={
                 "form_advice": safe_advice,
-                "recommended_actions": list(
-                    dict.fromkeys(item.advice for item in safe_advice)
-                )[:6],
+                "recommended_actions": list(dict.fromkeys(item.advice for item in safe_advice))[:6],
             }
         )
         if (

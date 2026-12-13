@@ -83,17 +83,15 @@ class WorkflowRetriever:
                 if (citation := self.catalogue.citation(source_id)) is not None
             ]
             resolved = {citation.source_id for citation in citations}
-            unresolved = [source_id for source_id in request.source_ids if source_id not in resolved]
+            unresolved = [
+                source_id for source_id in request.source_ids if source_id not in resolved
+            ]
             items.append(
                 RequestEvidence(
                     request_id=request.request_id,
                     rule_id=request.rule_id,
                     status=(
-                        "complete"
-                        if not unresolved
-                        else "partial"
-                        if citations
-                        else "no_evidence"
+                        "complete" if not unresolved else "partial" if citations else "no_evidence"
                     ),
                     requested_source_ids=request.source_ids,
                     citations=citations,
@@ -110,6 +108,7 @@ class WorkflowRetriever:
                 "invoked": False,
                 "mode": "exact_source",
                 "backend": "source_catalogue",
+                "embedding_model": "none",
                 "ranking_calls": 0,
                 "symptom_discovery_calls": 0,
                 "symptom_discovery": [],

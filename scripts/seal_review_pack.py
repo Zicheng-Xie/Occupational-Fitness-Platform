@@ -14,7 +14,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK = ROOT / "data/cases/sealed_review"
-MODULES = {"HTN": "hypertension", "VIS": "vision", "HEAR": "hearing", "BLK": "blackout", "DM": "diabetes"}
+MODULES = {
+    "HTN": "hypertension",
+    "VIS": "vision",
+    "HEAR": "hearing",
+    "BLK": "blackout",
+    "DM": "diabetes",
+}
 
 
 def sha256(path: Path) -> str:
@@ -72,19 +78,35 @@ def create():
     targets[0].write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     with targets[1].open("w", encoding="utf-8-sig", newline="") as stream:
         columns = [
-            "case_id", "module", "input", "sha256", "reviewed_relevant_source_ids",
-            "acceptable_alternative_source_ids", "clinician_assessed_outcome",
-            "verified_patient_facts", "disputed_or_missing_facts", "review_rationale",
-            "reviewer_name", "review_date",
+            "case_id",
+            "module",
+            "input",
+            "sha256",
+            "reviewed_relevant_source_ids",
+            "acceptable_alternative_source_ids",
+            "clinician_assessed_outcome",
+            "verified_patient_facts",
+            "disputed_or_missing_facts",
+            "review_rationale",
+            "reviewer_name",
+            "review_date",
         ]
         writer = csv.DictWriter(stream, fieldnames=columns)
         writer.writeheader()
         writer.writerows(cases)
     with targets[2].open("w", encoding="utf-8-sig", newline="") as stream:
         columns = [
-            "source_id", "section", "printed_page", "pdf_page", "table_row",
-            "source_excerpt_display", "reviewed_applicability", "reviewed_cross_references",
-            "clinician_comments", "reviewer_name", "review_date",
+            "source_id",
+            "section",
+            "printed_page",
+            "pdf_page",
+            "table_row",
+            "source_excerpt_display",
+            "reviewed_applicability",
+            "reviewed_cross_references",
+            "clinician_comments",
+            "reviewer_name",
+            "review_date",
         ]
         writer = csv.DictWriter(stream, fieldnames=columns)
         writer.writeheader()

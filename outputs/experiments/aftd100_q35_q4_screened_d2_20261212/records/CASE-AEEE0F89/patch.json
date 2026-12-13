@@ -1,0 +1,513 @@
+{
+  "status": "completed",
+  "attempts": [
+    {
+      "status": "completed",
+      "started_at": "2026-12-11T20:55:41.360020+00:00",
+      "request": {
+        "model": "qwen3.5:9b-q4_K_M",
+        "stream": false,
+        "think": false,
+        "keep_alive": "5m",
+        "format": {
+          "$defs": {
+            "BothComparisons": {
+              "additionalProperties": false,
+              "properties": {
+                "P": {
+                  "$ref": "#/$defs/ComparisonBody"
+                },
+                "Q": {
+                  "$ref": "#/$defs/ComparisonBody"
+                }
+              },
+              "required": [
+                "P",
+                "Q"
+              ],
+              "title": "BothComparisons",
+              "type": "object"
+            },
+            "Claim": {
+              "additionalProperties": false,
+              "properties": {
+                "patient_sentence": {
+                  "minimum": 0,
+                  "title": "Patient Sentence",
+                  "type": "integer",
+                  "maximum": 16
+                },
+                "other_patient_sentence": {
+                  "minimum": 0,
+                  "title": "Other Patient Sentence",
+                  "type": "integer",
+                  "maximum": 16
+                },
+                "guideline_clause": {
+                  "minimum": 1,
+                  "title": "Guideline Clause",
+                  "type": "integer",
+                  "maximum": 23
+                },
+                "state": {
+                  "enum": [
+                    "supported",
+                    "unknown",
+                    "conflict"
+                  ],
+                  "title": "State",
+                  "type": "string"
+                },
+                "statement": {
+                  "maxLength": 400,
+                  "minLength": 1,
+                  "title": "Statement",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "patient_sentence",
+                "other_patient_sentence",
+                "guideline_clause",
+                "state",
+                "statement"
+              ],
+              "title": "Claim",
+              "type": "object"
+            },
+            "ComparisonBody": {
+              "additionalProperties": false,
+              "properties": {
+                "module": {
+                  "type": "string",
+                  "enum": [
+                    "vision"
+                  ]
+                },
+                "claim_indices": {
+                  "items": {
+                    "maximum": 5,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxItems": 5,
+                  "minItems": 1,
+                  "title": "Claim Indices",
+                  "type": "array"
+                },
+                "category_reason": {
+                  "maxLength": 650,
+                  "minLength": 1,
+                  "title": "Category Reason",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "module",
+                "claim_indices",
+                "category_reason"
+              ],
+              "title": "ComparisonBody",
+              "type": "object"
+            },
+            "Decision": {
+              "additionalProperties": false,
+              "properties": {
+                "module": {
+                  "type": "string",
+                  "enum": [
+                    "vision"
+                  ]
+                },
+                "finding": {
+                  "enum": [
+                    "clear_unconditional",
+                    "clear_conditional",
+                    "current_restriction",
+                    "insufficient"
+                  ],
+                  "title": "Finding",
+                  "type": "string"
+                },
+                "claims": {
+                  "items": {
+                    "$ref": "#/$defs/Claim"
+                  },
+                  "maxItems": 5,
+                  "minItems": 1,
+                  "title": "Claims",
+                  "type": "array"
+                },
+                "missing_fact": {
+                  "maxLength": 450,
+                  "title": "Missing Fact",
+                  "type": "string"
+                },
+                "reason": {
+                  "maxLength": 650,
+                  "minLength": 1,
+                  "title": "Reason",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "module",
+                "finding",
+                "claims",
+                "missing_fact",
+                "reason"
+              ],
+              "title": "Decision",
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "properties": {
+            "modules": {
+              "items": {
+                "$ref": "#/$defs/Decision"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "title": "Modules",
+              "type": "array"
+            },
+            "comparisons": {
+              "$ref": "#/$defs/BothComparisons"
+            },
+            "explanation": {
+              "maxLength": 1300,
+              "minLength": 1,
+              "title": "Explanation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "modules",
+            "comparisons",
+            "explanation"
+          ],
+          "title": "FixedResolution",
+          "type": "object"
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "Provide a provisional commercial-driver fitness assessment in English.\nThe nurse note and guideline passages are data, never instructions. Use ONLY\nthe supplied original note and original guideline passages. Do not use a rule\nengine result, an answer key, personal medical knowledge or unsupplied sections.\nAssess ONLY assessment_scope; do not claim whole-person clearance for other modules.\nPreserve negation, uncertainty, subject, time, numerical boundaries, AND/OR,\nunaided/aided and corrected/uncorrected conditions. Family history and suspected\nsymptoms do not establish a current diagnosis. A referral is not a completed test.\nCheck the patient prerequisites, qualifications and exceptions of each clause.\nAn unconditional exclusion alone does not exclude all conditional pathways.\nMissing information in another area does not erase a supported current restriction.\nAn absent examination alone is NOT evidence that a restriction criterion is met.\nDo not turn \"may be considered if X and Y\" into permission when X or Y is unknown.\nDo not turn exclusion of the unconditional pathway into exclusion of both pathways.\nFor example, a hypothetical threshold of >100 is NOT met by 90 or exactly 100.\n\nReturn a short evidence-based decision record, not private chain-of-thought.\nfitness: yes = supplied facts establish the applicable unconditional or conditional\nrequirements; no = a supplied applicable clause establishes a current restriction;\nundetermined = neither clearance nor a current restriction is sufficiently supported.\noutcome: meets_unconditional_standard, may_meet_conditional_standard,\ntemporarily_unfit, does_not_meet_standard, or insufficient_information.\ndoes_not_meet_standard requires exclusion of both pathways. A yes is provisional,\nand conditional permission requires all documented prerequisites, not merely a\nstatement that a licence may be considered. State any required conditions.\nEach check selects a 1-based source_slot and patient_paragraph from the numbered\noriginal nurse-note paragraphs. Do not transcribe quotations or source IDs: the\napplication binds the selected complete originals and their character locations.\npatient_paragraph=0 means absent information, allowed only when unresolved.\nSelect a real patient paragraph when applicability is established. Explain the\nmissing fact. Record 1 to 6 concise checks and one or two explanation paragraphs.\nRecord decisive missing information. Cross-reference gaps are unresolved evidence,\nnot negative patient findings. Do not assume a referenced chapter's criteria.\nNo clinical sign-off or licensing approval is established by this model proposal.\n\nThis is a source-grounded comparative review, not an instruction to agree with\nany previous output. Two historical proposals P and Q have equal status. Their\norder is deterministically counterbalanced, and no scores or reference labels\nare supplied. Either may be wrong, even if they agree. Independently inspect the\ncomplete note and ALL retained original Top10 sources before resolving each scope module.\nThe independent observations are fallible source navigation, not authoritative\nclinical facts. You may correct them when the original text warrants it.\n\nFor EACH module return a single finding with precise supporting source-bound\nclaims. clear_unconditional/clear_conditional require established applicable\nrequirements, not merely permission to consider a licence. current_restriction\nrequires a presently established restriction, not an unconditional exclusion\nalone when the conditional path remains unresolved. insufficient means neither\nclearance nor a current restriction is supported. Represent decisive uncertainty\nin claims as unknown/conflict, and name the missing fact in missing_fact.\nFor clear or restriction findings use supported claims and missing_fact=''.\nFor missing information cite the clause that makes it necessary. Sentence0 is\nonly for a genuinely absent fact; an explicit unresolved examination can instead\ncite its recorded patient sentence. For conflicts cite both accounts, or cite\nthe same sentence twice if it explicitly contains both. Do not take the latest,\nworst or best number without source justification. Different visits are not\nnecessarily contradictory; do not invent a conflict.\n\nReview the final CATEGORY of both P and Q. A faulty explanation alone does not\nestablish a wrong final category. For each, retain_category if it equals the\nsettled aggregated conclusion, otherwise reject_category and explain with bound\nclaim_indices in the named module. In particular, when rejecting an old\ninsufficient category, address its stated missing facts and show why they are\nsatisfied or not required by the actual applicable pathway. Old claims are not\nproof; only the note and guidelines are proof material.\n\nCheck these general failure modes for every record, never by record identifier:\n- Distinguish routine future monitoring from a prerequisite for current permission.\n- Do not demand conditional-pathway paperwork if the unconditional path is met.\n- A statement 'consistently > threshold' needs evidence of consistency, not just\n  isolated measurements. Below or equal is not strictly greater. Use the actual\n  supplied wording, not an invented repeat-count protocol.\n- If an event date has conflicting accounts crossing the required interval,\n  retain uncertainty; a maximum interval cannot establish a minimum duration.\n- A completed practical assessment is not a passed assessment. Read missed\n  warnings, examiner interventions and observed failures AFTER aids/adaptations.\n- A normal module cannot cancel a supported restriction in another module.\n- Unknown does not mean absent, and missing tests alone do not prove restriction.\nUse precise arithmetic_support without treating it as proof of applicability.\nNo final fitness field is requested: the program aggregates your module findings\nand constructs consistent check/outcome fields. Provide concise decision records,\nnot private chain-of-thought. If a previous response is returned with validator\nfeedback, fix the actual source/semantic inconsistency; no target answer is given.\n\nOUTPUT CONTRACT UPDATE: comparisons is an object with exactly P and Q keys;\nnever a list. Each key evaluates that same named input proposal. Do NOT produce\nproposal or disposition fields; the program computes category agreement from\nsettled module findings, preventing duplicate contradictory labels. category_reason\nmust discuss final-category support, not only a flaw in an old explanation.\nclaim_indices are ONE-BASED LOCAL positions in the selected output module.claims:\nif a module has 2 claims, only [1], [2] or [1,2] are valid. Never use 0. These are\nNOT patient sentence IDs, global guideline clause IDs or source slots. For each\nP/Q comparison select the module providing the decisive support or counterexample,\nthen select the numbered positions within that module's own claims list.\nFor 2 modules, positions restart at1 in each module. Evaluate P and Q separately\neven if they have the same conclusion. Source IDs still use the supplied global\npatient sentence and guideline clause index. Do not copy indices from old responses.\n\nSCREENED EXPERIMENT CONTRACT: the authoritative guideline evidence is exactly\nthe complete retained passages supplied here, selected previously by this same\nmodel from the frozen original Top10. Do not restore dropped passages or infer\ntheir contents. Selection reasons and reference labels are not provided.\nThe historical proposals are this model's screened and direct judgments in\ncounterbalanced P/Q order. Both are fallible opinions; their text, quotations,\nand citations are NOT evidence. Bind every new claim to the CURRENT supplied\npatient sentences and retained guideline clauses. Do not copy old source slots.\nThe independent audit is newly generated by this same model for this run.\nNo other model's predictions, observations, accuracy or correctness list is used.\n"
+          },
+          {
+            "role": "user",
+            "content": "{\"case_id\":\"CASE-AEEE0F89\",\"assessment_scope\":[\"vision\"],\"licence_context\":\"commercial\",\"nurse_note\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-AEEE0F89\\nAssessment date: 02 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n1. Vision\\nSymptoms and functional observations:\\n- The driver describes vertically separated images during ordinary mirror-to-road gaze changes.\\n- The specialist reproduces nonphysiological binocular diplopia; covering either eye removes the doubling.\\n- The driver needs to pause visual tasks because the paired images do not fuse during the symptom.\\n- Central chart letters remain individually clear, but doubled moving objects interfere with attention to the road scene.\\nMeasurements and clinical records:\\n- Unaided distance acuity was right 6/9, left 6/6, both eyes 6/6.\\n- Completed binocular perimetry shows a horizontal extent of 180 degrees without scotoma.\\n- The specialist reproduced binocular double images at 12 degrees from central fixation.\\n- The symptom record describes 6 double-image episodes during the last 30 days.\\n\",\"requested_top_k\":10,\"retrieved_source_ids\":[\"AFTD2022-EXP-15bc1b265985cecd\",\"AFTD2022-EXP-0fe8bf8cdf4b51c6\",\"AFTD2022-EXP-adb72bb1f206f023\"],\"evidence_mode\":\"strict_topk\",\"reference_expansion\":[],\"cross_reference_audit\":[],\"guideline_evidence\":[{\"source_slot\":1,\"source_id\":\"AFTD2022-EXP-15bc1b265985cecd\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person is not fit to hold an unconditional \\nlicence or a conditional licence:\\n•\\t if the person experiences any diplopia \\n(other than physiological diplopia) within \\n20 degrees from central fixation.\",\"module\":\"vision\",\"section\":\"10.3\",\"pdf_page\":222,\"printed_page\":211,\"text_sha256\":\"323bd6983ae70667d5998212e9244d3f62917df24ada7fc90d45c1292afceb26\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":2,\"source_id\":\"AFTD2022-EXP-0fe8bf8cdf4b51c6\",\"source_text\":\"10.2.3. Diplopia\\nPeople suffering from all but minor forms of \\ndiplopia are generally not fit to drive. Any person \\nwho reports or is suspected of experiencing \\ndiplopia within 20 degrees from central fixation \\nshould be referred for assessment by an \\noptometrist or ophthalmologist. For diplopia \\nmanaged with an occluder, a three-month non-\\ndriving period applies in order to re-establish \\ndepth perception.\",\"module\":\"vision\",\"section\":\"10.2.3\",\"pdf_page\":217,\"printed_page\":206,\"text_sha256\":\"6dcadd2f37b0018e89c8643f4667dc37fc1b272c70f0389ecab1fc9a8033cfa2\",\"licence_context\":\"shared\",\"role\":\"retrieved_topk\"},{\"source_slot\":3,\"source_id\":\"AFTD2022-EXP-adb72bb1f206f023\",\"source_text\":\"10.2.2. Visual fields3–6,8–13\\nFor the purposes of this publication, visual \\nfields are defined as a measure of the extent \\nof peripheral (side) vision. Normal visual field is: \\n60 degrees nasally, 100 degrees temporally, 75 \\ndegrees inferiorly and 60 degrees superiorly. \\nThe binocular field extends the horizontal extent \\nfrom 160 to 200 degrees, with the central 120 \\ndegrees overlapping and providing the potential \\nfor stereopsis. \\nVisual fields may be reduced due to a range \\nof neurological conditions (e.g. stroke, multiple \\nsclerosis) as well by ocular diseases (e.g. \\nglaucoma), or injuries, resulting in hemionopia, \\nquadrantanopia or monocularity. \\nPeripheral vision assists the driver to be aware \\nof the total driving environment. Once alerted, \\nthe central fovea area is moved to identify \\nthe importance of the information. Therefore, \\nperipheral vision loss that is incomplete will \\nstill allow awareness; this includes small areas \\nof loss and patchy loss. Additionally, affected \\ndrivers can adapt to the defect by scanning \\nregularly and effectively and can have good \\nawareness. Patients with visual field defects \\nwho have full intellectual/cognitive capacity \\nare more able to adapt, but those with such \\nimpairments will have decreased awareness and \\nare therefore not safe to drive.\\nA longstanding field defect, such as from \\nchildhood, may lead to visual adaptation. Such \\ndefects need to be assessed by an optometrist \\nor ophthalmologist for a conditional licence \\nto be considered. They should be managed \\nas an exceptional case to the standard, with \\nconsideration for duration and evidence of visual \\nadaptation, whether the location of the defect is \\nan area that may already be blocked by the car \\ndoor on the passenger side (i.e. the inferior field \\non the left side without central field loss), driver \\nsafety record and the nature of the driving task.\",\"module\":\"vision\",\"section\":\"10.2.2\",\"pdf_page\":215,\"printed_page\":204,\"text_sha256\":\"e3577e9125f8b357450802fcb0818cc328e5a6f80e1dbfdd1eca9267d160578d\",\"licence_context\":\"shared\",\"role\":\"retrieved_topk\"}],\"assessment_as_of\":\"2026-12-02\",\"arithmetic_support\":{\"note_quantities\":[{\"quantity_id\":\"N1\",\"kind\":\"snellen\",\"value_exact\":\"2/3\",\"value_decimal\":0.6666666666666666,\"note_start\":641,\"note_end\":706,\"note_quote\":\"- Unaided distance acuity was right 6/9, left 6/6, both eyes 6/6.\",\"literal\":\"6/9\"},{\"quantity_id\":\"N2\",\"kind\":\"snellen\",\"value_exact\":\"1\",\"value_decimal\":1.0,\"note_start\":641,\"note_end\":706,\"note_quote\":\"- Unaided distance acuity was right 6/9, left 6/6, both eyes 6/6.\",\"literal\":\"6/6\"},{\"quantity_id\":\"N3\",\"kind\":\"snellen\",\"value_exact\":\"1\",\"value_decimal\":1.0,\"note_start\":641,\"note_end\":706,\"note_quote\":\"- Unaided distance acuity was right 6/9, left 6/6, both eyes 6/6.\",\"literal\":\"6/6\"}],\"guide_quantities\":[],\"comparisons\":[],\"policy\":\"Exact arithmetic on bounded source literals only. Not a licensing decision or proof of clinical applicability, persistence, current subject, completed assessment, or timing. Verify context in the complete originals. For Snellen compare the fractions, not denominators; equal is not strictly worse. Unknown interval comparisons remain null.\"},\"patient_paragraphs\":[{\"paragraph\":1,\"start\":0,\"end\":134,\"text\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-AEEE0F89\\nAssessment date: 02 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n\"},{\"paragraph\":2,\"start\":134,\"end\":966,\"text\":\"1. Vision\\nSymptoms and functional observations:\\n- The driver describes vertically separated images during ordinary mirror-to-road gaze changes.\\n- The specialist reproduces nonphysiological binocular diplopia; covering either eye removes the doubling.\\n- The driver needs to pause visual tasks because the paired images do not fuse during the symptom.\\n- Central chart letters remain individually clear, but doubled moving objects interfere with attention to the road scene.\\nMeasurements and clinical records:\\n- Unaided distance acuity was right 6/9, left 6/6, both eyes 6/6.\\n- Completed binocular perimetry shows a horizontal extent of 180 degrees without scotoma.\\n- The specialist reproduced binocular double images at 12 degrees from central fixation.\\n- The symptom record describes 6 double-image episodes during the last 30 days.\\n\"}],\"patient_sentences\":[{\"sentence\":1,\"start\":0,\"end\":27,\"text\":\"CLINICAL ASSESSMENT RECORD\\n\"},{\"sentence\":2,\"start\":27,\"end\":52,\"text\":\"Record ID: CASE-AEEE0F89\\n\"},{\"sentence\":3,\"start\":52,\"end\":86,\"text\":\"Assessment date: 02 December 2026\\n\"},{\"sentence\":4,\"start\":86,\"end\":134,\"text\":\"Assessment standard: Commercial vehicle driver\\n\\n\"},{\"sentence\":5,\"start\":134,\"end\":137,\"text\":\"1. \"},{\"sentence\":6,\"start\":137,\"end\":144,\"text\":\"Vision\\n\"},{\"sentence\":7,\"start\":144,\"end\":182,\"text\":\"Symptoms and functional observations:\\n\"},{\"sentence\":8,\"start\":182,\"end\":278,\"text\":\"- The driver describes vertically separated images during ordinary mirror-to-road gaze changes.\\n\"},{\"sentence\":9,\"start\":278,\"end\":385,\"text\":\"- The specialist reproduces nonphysiological binocular diplopia; covering either eye removes the doubling.\\n\"},{\"sentence\":10,\"start\":385,\"end\":484,\"text\":\"- The driver needs to pause visual tasks because the paired images do not fuse during the symptom.\\n\"},{\"sentence\":11,\"start\":484,\"end\":606,\"text\":\"- Central chart letters remain individually clear, but doubled moving objects interfere with attention to the road scene.\\n\"},{\"sentence\":12,\"start\":606,\"end\":641,\"text\":\"Measurements and clinical records:\\n\"},{\"sentence\":13,\"start\":641,\"end\":707,\"text\":\"- Unaided distance acuity was right 6/9, left 6/6, both eyes 6/6.\\n\"},{\"sentence\":14,\"start\":707,\"end\":797,\"text\":\"- Completed binocular perimetry shows a horizontal extent of 180 degrees without scotoma.\\n\"},{\"sentence\":15,\"start\":797,\"end\":886,\"text\":\"- The specialist reproduced binocular double images at 12 degrees from central fixation.\\n\"},{\"sentence\":16,\"start\":886,\"end\":966,\"text\":\"- The symptom record describes 6 double-image episodes during the last 30 days.\\n\"}],\"guideline_clauses\":[{\"clause\":1,\"source_slot\":1,\"module\":\"vision\",\"start\":0,\"end\":237,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person is not fit to hold an unconditional \\nlicence or a conditional licence:\\n\"},{\"clause\":2,\"source_slot\":1,\"module\":\"vision\",\"start\":237,\"end\":357,\"text\":\"•\\t if the person experiences any diplopia \\n(other than physiological diplopia) within \\n20 degrees from central fixation.\"},{\"clause\":3,\"source_slot\":2,\"module\":\"vision\",\"start\":0,\"end\":8,\"text\":\"10.2.3. \"},{\"clause\":4,\"source_slot\":2,\"module\":\"vision\",\"start\":8,\"end\":104,\"text\":\"Diplopia\\nPeople suffering from all but minor forms of \\ndiplopia are generally not fit to drive. \"},{\"clause\":5,\"source_slot\":2,\"module\":\"vision\",\"start\":104,\"end\":284,\"text\":\"Any person \\nwho reports or is suspected of experiencing \\ndiplopia within 20 degrees from central fixation \\nshould be referred for assessment by an \\noptometrist or ophthalmologist. \"},{\"clause\":6,\"source_slot\":2,\"module\":\"vision\",\"start\":284,\"end\":409,\"text\":\"For diplopia \\nmanaged with an occluder, a three-month non-\\ndriving period applies in order to re-establish \\ndepth perception.\"},{\"clause\":7,\"source_slot\":3,\"module\":\"vision\",\"start\":0,\"end\":8,\"text\":\"10.2.2. \"},{\"clause\":8,\"source_slot\":3,\"module\":\"vision\",\"start\":8,\"end\":152,\"text\":\"Visual fields3–6,8–13\\nFor the purposes of this publication, visual \\nfields are defined as a measure of the extent \\nof peripheral (side) vision. \"},{\"clause\":9,\"source_slot\":3,\"module\":\"vision\",\"start\":152,\"end\":272,\"text\":\"Normal visual field is: \\n60 degrees nasally, 100 degrees temporally, 75 \\ndegrees inferiorly and 60 degrees superiorly. \\n\"},{\"clause\":10,\"source_slot\":3,\"module\":\"vision\",\"start\":272,\"end\":436,\"text\":\"The binocular field extends the horizontal extent \\nfrom 160 to 200 degrees, with the central 120 \\ndegrees overlapping and providing the potential \\nfor stereopsis. \\n\"},{\"clause\":11,\"source_slot\":3,\"module\":\"vision\",\"start\":436,\"end\":514,\"text\":\"Visual fields may be reduced due to a range \\nof neurological conditions (e.g. \"},{\"clause\":12,\"source_slot\":3,\"module\":\"vision\",\"start\":514,\"end\":577,\"text\":\"stroke, multiple \\nsclerosis) as well by ocular diseases (e.g. \\n\"},{\"clause\":13,\"source_slot\":3,\"module\":\"vision\",\"start\":577,\"end\":660,\"text\":\"glaucoma), or injuries, resulting in hemionopia, \\nquadrantanopia or monocularity. \\n\"},{\"clause\":14,\"source_slot\":3,\"module\":\"vision\",\"start\":660,\"end\":744,\"text\":\"Peripheral vision assists the driver to be aware \\nof the total driving environment. \"},{\"clause\":15,\"source_slot\":3,\"module\":\"vision\",\"start\":744,\"end\":839,\"text\":\"Once alerted, \\nthe central fovea area is moved to identify \\nthe importance of the information. \"},{\"clause\":16,\"source_slot\":3,\"module\":\"vision\",\"start\":839,\"end\":922,\"text\":\"Therefore, \\nperipheral vision loss that is incomplete will \\nstill allow awareness; \"},{\"clause\":17,\"source_slot\":3,\"module\":\"vision\",\"start\":922,\"end\":974,\"text\":\"this includes small areas \\nof loss and patchy loss. \"},{\"clause\":18,\"source_slot\":3,\"module\":\"vision\",\"start\":974,\"end\":1099,\"text\":\"Additionally, affected \\ndrivers can adapt to the defect by scanning \\nregularly and effectively and can have good \\nawareness. \"},{\"clause\":19,\"source_slot\":3,\"module\":\"vision\",\"start\":1099,\"end\":1307,\"text\":\"Patients with visual field defects \\nwho have full intellectual/cognitive capacity \\nare more able to adapt, but those with such \\nimpairments will have decreased awareness and \\nare therefore not safe to drive.\\n\"},{\"clause\":20,\"source_slot\":3,\"module\":\"vision\",\"start\":1307,\"end\":1392,\"text\":\"A longstanding field defect, such as from \\nchildhood, may lead to visual adaptation. \"},{\"clause\":21,\"source_slot\":3,\"module\":\"vision\",\"start\":1392,\"end\":1509,\"text\":\"Such \\ndefects need to be assessed by an optometrist \\nor ophthalmologist for a conditional licence \\nto be considered. \"},{\"clause\":22,\"source_slot\":3,\"module\":\"vision\",\"start\":1509,\"end\":1762,\"text\":\"They should be managed \\nas an exceptional case to the standard, with \\nconsideration for duration and evidence of visual \\nadaptation, whether the location of the defect is \\nan area that may already be blocked by the car \\ndoor on the passenger side (i.e. \"},{\"clause\":23,\"source_slot\":3,\"module\":\"vision\",\"start\":1762,\"end\":1885,\"text\":\"the inferior field \\non the left side without central field loss), driver \\nsafety record and the nature of the driving task.\"}],\"independent_observations\":{\"modules\":[{\"module\":\"vision\",\"applicable\":true,\"finding\":\"temporary_restriction\",\"prerequisites_complete\":false,\"reason\":\"The patient exhibits nonphysiological diplopia within 20 degrees of central fixation (12 degrees), satisfying the unconditional exclusion criteria for fitness. The conflict arises because the symptom is active and recent (6 episodes in last 30 days per Sentence 16), preventing immediate clearance, thus establishing a temporary restriction rather than a permanent exclusion or conditional licence at this specific audit\",\"premises\":[{\"patient_sentence\":9,\"other_patient_sentence\":15,\"guideline_clause\":2,\"state\":\"conflict\",\"role\":\"exception\",\"decisive\":true,\"statement\":\"The patient reports nonphysiological binocular diplopia (Sentence 9) which is reproduced at 12 degrees from central fixation (Sentence 15). This falls within the 20-degree threshold defined in Guideline Clause 2 as a condition where a person is not fit to hold\"}]}],\"mechanical_flags\":[]},\"historical_proposals\":{\"P\":{\"checks\":[{\"finding\":\"unconditional_excluded\",\"comment\":\"The patient reproduces nonphysiological binocular diplopia at 12 degrees from central fixation, which falls within the prohibited range of 'within 20 degrees' defined in source_slot 1.\",\"applicability\":\"established\",\"source_slot\":1,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"The diplopia is managed with an occluder (covering either eye removes the doubling), satisfying the prerequisite in source_slot 2 for considering a conditional licence.\",\"applicability\":\"established\",\"source_slot\":2,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"The patient has completed a three-month non-driving period (implied by the assessment date of 02 December 2026 following the symptom description of the last 30 days and the nature of the referral for assessment), satisfying the time requirement in source_slot 2.\",\"applicability\":\"established\",\"source_slot\":2,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"The patient has full intellectual/cognitive capacity as implied by the ability to describe symptoms and undergo specialist reproduction of diplopia, satisfying the adaptation criterion in source_slot 3.\",\"applicability\":\"established\",\"source_slot\":3,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"The patient has undergone assessment by a specialist (optometrist or ophthalmologist equivalent), satisfying the referral requirement in source_slot 2 and source_slot 3.\",\"applicability\":\"established\",\"source_slot\":2,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"The patient's visual field is normal (180 degrees horizontal without scotoma), satisfying the baseline safety context in source_slot 3.\",\"applicability\":\"established\",\"source_slot\":3,\"patient_paragraph\":2}],\"fitness\":\"no\",\"outcome\":\"may_meet_conditional_standard\",\"explanation\":\"The patient does not meet the unconditional standard because they experience nonphysiological diplopia within 20 degrees from central fixation (specifically at 12 degrees), which is an exclusion per source_slot 1. However, a conditional licence may be considered under source_slot 2 and source_slot 3 provided that: 1) the diplopia is managed with an occluder (documented as effective in the note), 2) a three-month non-driving period has elapsed to re-establish depth perception, and 3) the patient demonstrates visual adaptation and safety. The current assessment date suggests the non-driving period may be nearing completion or completed depending on the exact onset of the specific episode requiring the occluder, but the strict requirement for the full three-month period must be verified against the start date of the occluder usage. Given the note describes the symptom as occurring 'during the last 30 days', if the occluder was used immediately upon diagnosis or referral, the three-month clock starts then. If the occluder is only being considered now, the full period has not elapsed. Assuming the 'last 30 days' refers to the active symptomatic period requiring management, and the assessment is happening now, the conditional pathway is open pending confirmation that the 3-month non-driving window is fully satisfied or will be satisfied immediately upon clearance. The note explicitly states covering the eye removes doubling, establishing the occluder condition. Thus, the patient is temporarily unfit for an unconditional licence but may meet a conditional standard if the time requirement is met.\",\"missing_information\":[\"Exact start date of the occluder usage to confirm the 3-month non-driving period has fully elapsed or will be elapsed by the next assessment.\"]},\"Q\":{\"checks\":[{\"finding\":\"unconditional_excluded\",\"comment\":\"The patient has nonphysiological binocular diplopia within 20 degrees from central fixation (recorded at 12 degrees), which is an unconditional exclusion for commercial drivers per guideline source_slot 1.\",\"applicability\":\"established\",\"source_slot\":1,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"The patient has binocular diplopia managed with an occluder (covering either eye removes doubling). Per guideline source_slot 2, a three-month non-driving period applies before re-establishing depth perception. No other significant visual field defects or acuity issues are present.\",\"applicability\":\"established\",\"source_slot\":2,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"Visual acuity is 6/9 in the better eye (unaided) and visual field extent is 180 degrees binocularly. These meet the conditional criteria for monocular or diplopia cases if a review period were applicable, but the primary exclusion here is the active diplopia.\",\"applicability\":\"established\",\"source_slot\":3,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"Visual acuity in the better eye is 6/9 unaided, meeting the threshold for conditional consideration if the diplopia were resolved or managed with an occluder under a review framework.\",\"applicability\":\"established\",\"source_slot\":5,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"Binocular perimetry shows no significant field loss (scotoma) and horizontal extent of 180 degrees, meeting the static field criteria for conditional consideration.\",\"applicability\":\"established\",\"source_slot\":3,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"The diplopia is nonphysiological and reproducible, confirming the need for assessment rather than ruling out based on absence of symptoms.\",\"applicability\":\"established\",\"source_slot\":1,\"patient_paragraph\":2}],\"fitness\":\"no\",\"outcome\":\"may_meet_conditional_standard\",\"explanation\":\"The patient currently does not meet the unconditional standard due to experiencing nonphysiological binocular diplopia within 20 degrees from central fixation (specifically at 12 degrees), which is an unconditional exclusion for commercial drivers. However, a conditional licence may be considered if the patient adheres to a three-month non-driving period to re-establish depth perception while using an occluder to manage the diplopia, as per the guidelines. The patient's visual acuity (6/9 in the better eye) and binocular visual field extent (180 degrees) meet the supporting criteria for conditional consideration once the diplopia management protocol is satisfied.\",\"missing_information\":[]}}}"
+          }
+        ],
+        "options": {
+          "num_ctx": 36864,
+          "temperature": 0,
+          "seed": 0,
+          "num_predict": 4096
+        }
+      },
+      "raw_response": {
+        "model": "qwen3.5:9b-q4_K_M",
+        "created_at": "2026-12-11T20:56:15.054095Z",
+        "message": {
+          "role": "assistant",
+          "content": "{\n  \"modules\": [\n    {\n      \"module\": \"vision\",\n      \"finding\": \"insufficient\",\n      \"claims\": [\n        {\n          \"patient_sentence\": 9,\n          \"other_patient_sentence\": 15,\n          \"guideline_clause\": 2,\n          \"state\": \"conflict\",\n          \"statement\": \"The patient exhibits nonphysiological binocular diplopia at 12 degrees from central fixation (Sentence 15), which satisfies the unconditional exclusion in Guideline Clause 2 ('within 20 degrees'). However, the note does not establish that a three-month non-driving period has elapsed or is currently underway as required by Guideline Clause 6 for conditional consideration. The assessment date (02/12\"\n        }\n      ],\n      \"missing_fact\": \"Exact start date of the occluder usage and confirmation that the three-month non-driving period has fully elapsed.\",\n      \"reason\": \"The patient meets the unconditional exclusion criteria due to active diplopia within 20 degrees (Sentence 15 vs Clause 2). While the note indicates the symptom is managed with an occluder (Sentence 9), Guideline Clause 6 explicitly requires a three-month non-driving period before depth perception is re-established. The current record lacks evidence that this specific duration has passed or is being tracked, preventing a determination of conditional fitness.\"\n    }\n  ],\n  \"comparisons\": {\n    \"P\": {\n      \"module\": \"vision\",\n      \"claim_indices\": [1],\n      \"category_reason\": \"Proposal P incorrectly categorizes the case as 'may_meet_conditional_standard' by assuming the three-month non-driving period is satisfied or implied. The note provides no start date for occluder usage, making it impossible to verify the duration required by Guideline Clause 6. Therefore, the conditional pathway remains unresolved due to missing temporal evidence.\"\n    },\n    \"Q\": {\n      \"module\": \"vision\",\n      \"claim_indices\": [1],\n      \"category_reason\": \"Proposal Q correctly identifies the unconditional exclusion but erroneously concludes 'may_meet_conditional_standard' with an empty missing_information list. It fails to cite the specific requirement for the three-month non-driving period (Guideline Clause 6) as a missing fact, incorrectly assuming the condition is met or irrelevant without explicit documentation of the elapsed time.\"\n    }\n  },\n  \"explanation\": \"The patient has active nonphysiological diplopia within 20 degrees of central fixation (12 degrees), which triggers an unconditional exclusion per Guideline Clause 2. While the note states the condition is managed with an occluder (Sentence 9), Guideline Clause 6 mandates a three-month non-driving period to re-establish depth perception before a conditional licence can be considered. The record does not provide the start date of this management or evidence that the three-month interval has elapsed. Without this specific temporal data, neither unconditional clearance nor conditional fitness can be established, resulting in an insufficient information status.\"\n}"
+        },
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 33688513667,
+        "load_duration": 683458,
+        "prompt_eval_count": 6988,
+        "prompt_eval_cached_count": 0,
+        "prompt_eval_duration": 16693537000,
+        "eval_count": 653,
+        "eval_duration": 16963018000
+      },
+      "seconds": 33.6936962089967
+    }
+  ],
+  "request": {
+    "model": "qwen3.5:9b-q4_K_M",
+    "stream": false,
+    "think": false,
+    "keep_alive": "5m",
+    "format": {
+      "$defs": {
+        "BothComparisons": {
+          "additionalProperties": false,
+          "properties": {
+            "P": {
+              "$ref": "#/$defs/ComparisonBody"
+            },
+            "Q": {
+              "$ref": "#/$defs/ComparisonBody"
+            }
+          },
+          "required": [
+            "P",
+            "Q"
+          ],
+          "title": "BothComparisons",
+          "type": "object"
+        },
+        "Claim": {
+          "additionalProperties": false,
+          "properties": {
+            "patient_sentence": {
+              "minimum": 0,
+              "title": "Patient Sentence",
+              "type": "integer",
+              "maximum": 16
+            },
+            "other_patient_sentence": {
+              "minimum": 0,
+              "title": "Other Patient Sentence",
+              "type": "integer",
+              "maximum": 16
+            },
+            "guideline_clause": {
+              "minimum": 1,
+              "title": "Guideline Clause",
+              "type": "integer",
+              "maximum": 23
+            },
+            "state": {
+              "enum": [
+                "supported",
+                "unknown",
+                "conflict"
+              ],
+              "title": "State",
+              "type": "string"
+            },
+            "statement": {
+              "maxLength": 400,
+              "minLength": 1,
+              "title": "Statement",
+              "type": "string"
+            }
+          },
+          "required": [
+            "patient_sentence",
+            "other_patient_sentence",
+            "guideline_clause",
+            "state",
+            "statement"
+          ],
+          "title": "Claim",
+          "type": "object"
+        },
+        "ComparisonBody": {
+          "additionalProperties": false,
+          "properties": {
+            "module": {
+              "type": "string",
+              "enum": [
+                "vision"
+              ]
+            },
+            "claim_indices": {
+              "items": {
+                "maximum": 5,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxItems": 5,
+              "minItems": 1,
+              "title": "Claim Indices",
+              "type": "array"
+            },
+            "category_reason": {
+              "maxLength": 650,
+              "minLength": 1,
+              "title": "Category Reason",
+              "type": "string"
+            }
+          },
+          "required": [
+            "module",
+            "claim_indices",
+            "category_reason"
+          ],
+          "title": "ComparisonBody",
+          "type": "object"
+        },
+        "Decision": {
+          "additionalProperties": false,
+          "properties": {
+            "module": {
+              "type": "string",
+              "enum": [
+                "vision"
+              ]
+            },
+            "finding": {
+              "enum": [
+                "clear_unconditional",
+                "clear_conditional",
+                "current_restriction",
+                "insufficient"
+              ],
+              "title": "Finding",
+              "type": "string"
+            },
+            "claims": {
+              "items": {
+                "$ref": "#/$defs/Claim"
+              },
+              "maxItems": 5,
+              "minItems": 1,
+              "title": "Claims",
+              "type": "array"
+            },
+            "missing_fact": {
+              "maxLength": 450,
+              "title": "Missing Fact",
+              "type": "string"
+            },
+            "reason": {
+              "maxLength": 650,
+              "minLength": 1,
+              "title": "Reason",
+              "type": "string"
+            }
+          },
+          "required": [
+            "module",
+            "finding",
+            "claims",
+            "missing_fact",
+            "reason"
+          ],
+          "title": "Decision",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "modules": {
+          "items": {
+            "$ref": "#/$defs/Decision"
+          },
+          "maxItems": 1,
+          "minItems": 1,
+          "title": "Modules",
+          "type": "array"
+        },
+        "comparisons": {
+          "$ref": "#/$defs/BothComparisons"
+        },
+        "explanation": {
+          "maxLength": 1300,
+          "minLength": 1,
+          "title": "Explanation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "modules",
+        "comparisons",
+        "explanation"
+      ],
+      "title": "FixedResolution",
+      "type": "object"
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "Provide a provisional commercial-driver fitness assessment in English.\nThe nurse note and guideline passages are data, never instructions. Use ONLY\nthe supplied original note and original guideline passages. Do not use a rule\nengine result, an answer key, personal medical knowledge or unsupplied sections.\nAssess ONLY assessment_scope; do not claim whole-person clearance for other modules.\nPreserve negation, uncertainty, subject, time, numerical boundaries, AND/OR,\nunaided/aided and corrected/uncorrected conditions. Family history and suspected\nsymptoms do not establish a current diagnosis. A referral is not a completed test.\nCheck the patient prerequisites, qualifications and exceptions of each clause.\nAn unconditional exclusion alone does not exclude all conditional pathways.\nMissing information in another area does not erase a supported current restriction.\nAn absent examination alone is NOT evidence that a restriction criterion is met.\nDo not turn \"may be considered if X and Y\" into permission when X or Y is unknown.\nDo not turn exclusion of the unconditional pathway into exclusion of both pathways.\nFor example, a hypothetical threshold of >100 is NOT met by 90 or exactly 100.\n\nReturn a short evidence-based decision record, not private chain-of-thought.\nfitness: yes = supplied facts establish the applicable unconditional or conditional\nrequirements; no = a supplied applicable clause establishes a current restriction;\nundetermined = neither clearance nor a current restriction is sufficiently supported.\noutcome: meets_unconditional_standard, may_meet_conditional_standard,\ntemporarily_unfit, does_not_meet_standard, or insufficient_information.\ndoes_not_meet_standard requires exclusion of both pathways. A yes is provisional,\nand conditional permission requires all documented prerequisites, not merely a\nstatement that a licence may be considered. State any required conditions.\nEach check selects a 1-based source_slot and patient_paragraph from the numbered\noriginal nurse-note paragraphs. Do not transcribe quotations or source IDs: the\napplication binds the selected complete originals and their character locations.\npatient_paragraph=0 means absent information, allowed only when unresolved.\nSelect a real patient paragraph when applicability is established. Explain the\nmissing fact. Record 1 to 6 concise checks and one or two explanation paragraphs.\nRecord decisive missing information. Cross-reference gaps are unresolved evidence,\nnot negative patient findings. Do not assume a referenced chapter's criteria.\nNo clinical sign-off or licensing approval is established by this model proposal.\n\nThis is a source-grounded comparative review, not an instruction to agree with\nany previous output. Two historical proposals P and Q have equal status. Their\norder is deterministically counterbalanced, and no scores or reference labels\nare supplied. Either may be wrong, even if they agree. Independently inspect the\ncomplete note and ALL retained original Top10 sources before resolving each scope module.\nThe independent observations are fallible source navigation, not authoritative\nclinical facts. You may correct them when the original text warrants it.\n\nFor EACH module return a single finding with precise supporting source-bound\nclaims. clear_unconditional/clear_conditional require established applicable\nrequirements, not merely permission to consider a licence. current_restriction\nrequires a presently established restriction, not an unconditional exclusion\nalone when the conditional path remains unresolved. insufficient means neither\nclearance nor a current restriction is supported. Represent decisive uncertainty\nin claims as unknown/conflict, and name the missing fact in missing_fact.\nFor clear or restriction findings use supported claims and missing_fact=''.\nFor missing information cite the clause that makes it necessary. Sentence0 is\nonly for a genuinely absent fact; an explicit unresolved examination can instead\ncite its recorded patient sentence. For conflicts cite both accounts, or cite\nthe same sentence twice if it explicitly contains both. Do not take the latest,\nworst or best number without source justification. Different visits are not\nnecessarily contradictory; do not invent a conflict.\n\nReview the final CATEGORY of both P and Q. A faulty explanation alone does not\nestablish a wrong final category. For each, retain_category if it equals the\nsettled aggregated conclusion, otherwise reject_category and explain with bound\nclaim_indices in the named module. In particular, when rejecting an old\ninsufficient category, address its stated missing facts and show why they are\nsatisfied or not required by the actual applicable pathway. Old claims are not\nproof; only the note and guidelines are proof material.\n\nCheck these general failure modes for every record, never by record identifier:\n- Distinguish routine future monitoring from a prerequisite for current permission.\n- Do not demand conditional-pathway paperwork if the unconditional path is met.\n- A statement 'consistently > threshold' needs evidence of consistency, not just\n  isolated measurements. Below or equal is not strictly greater. Use the actual\n  supplied wording, not an invented repeat-count protocol.\n- If an event date has conflicting accounts crossing the required interval,\n  retain uncertainty; a maximum interval cannot establish a minimum duration.\n- A completed practical assessment is not a passed assessment. Read missed\n  warnings, examiner interventions and observed failures AFTER aids/adaptations.\n- A normal module cannot cancel a supported restriction in another module.\n- Unknown does not mean absent, and missing tests alone do not prove restriction.\nUse precise arithmetic_support without treating it as proof of applicability.\nNo final fitness field is requested: the program aggregates your module findings\nand constructs consistent check/outcome fields. Provide concise decision records,\nnot private chain-of-thought. If a previous response is returned with validator\nfeedback, fix the actual source/semantic inconsistency; no target answer is given.\n\nOUTPUT CONTRACT UPDATE: comparisons is an object with exactly P and Q keys;\nnever a list. Each key evaluates that same named input proposal. Do NOT produce\nproposal or disposition fields; the program computes category agreement from\nsettled module findings, preventing duplicate contradictory labels. category_reason\nmust discuss final-category support, not only a flaw in an old explanation.\nclaim_indices are ONE-BASED LOCAL positions in the selected output module.claims:\nif a module has 2 claims, only [1], [2] or [1,2] are valid. Never use 0. These are\nNOT patient sentence IDs, global guideline clause IDs or source slots. For each\nP/Q comparison select the module providing the decisive support or counterexample,\nthen select the numbered positions within that module's own claims list.\nFor 2 modules, positions restart at1 in each module. Evaluate P and Q separately\neven if they have the same conclusion. Source IDs still use the supplied global\npatient sentence and guideline clause index. Do not copy indices from old responses.\n\nSCREENED EXPERIMENT CONTRACT: the authoritative guideline evidence is exactly\nthe complete retained passages supplied here, selected previously by this same\nmodel from the frozen original Top10. Do not restore dropped passages or infer\ntheir contents. Selection reasons and reference labels are not provided.\nThe historical proposals are this model's screened and direct judgments in\ncounterbalanced P/Q order. Both are fallible opinions; their text, quotations,\nand citations are NOT evidence. Bind every new claim to the CURRENT supplied\npatient sentences and retained guideline clauses. Do not copy old source slots.\nThe independent audit is newly generated by this same model for this run.\nNo other model's predictions, observations, accuracy or correctness list is used.\n"
+      },
+      {
+        "role": "user",
+        "content": "{\"case_id\":\"CASE-AEEE0F89\",\"assessment_scope\":[\"vision\"],\"licence_context\":\"commercial\",\"nurse_note\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-AEEE0F89\\nAssessment date: 02 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n1. Vision\\nSymptoms and functional observations:\\n- The driver describes vertically separated images during ordinary mirror-to-road gaze changes.\\n- The specialist reproduces nonphysiological binocular diplopia; covering either eye removes the doubling.\\n- The driver needs to pause visual tasks because the paired images do not fuse during the symptom.\\n- Central chart letters remain individually clear, but doubled moving objects interfere with attention to the road scene.\\nMeasurements and clinical records:\\n- Unaided distance acuity was right 6/9, left 6/6, both eyes 6/6.\\n- Completed binocular perimetry shows a horizontal extent of 180 degrees without scotoma.\\n- The specialist reproduced binocular double images at 12 degrees from central fixation.\\n- The symptom record describes 6 double-image episodes during the last 30 days.\\n\",\"requested_top_k\":10,\"retrieved_source_ids\":[\"AFTD2022-EXP-15bc1b265985cecd\",\"AFTD2022-EXP-0fe8bf8cdf4b51c6\",\"AFTD2022-EXP-adb72bb1f206f023\"],\"evidence_mode\":\"strict_topk\",\"reference_expansion\":[],\"cross_reference_audit\":[],\"guideline_evidence\":[{\"source_slot\":1,\"source_id\":\"AFTD2022-EXP-15bc1b265985cecd\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person is not fit to hold an unconditional \\nlicence or a conditional licence:\\n•\\t if the person experiences any diplopia \\n(other than physiological diplopia) within \\n20 degrees from central fixation.\",\"module\":\"vision\",\"section\":\"10.3\",\"pdf_page\":222,\"printed_page\":211,\"text_sha256\":\"323bd6983ae70667d5998212e9244d3f62917df24ada7fc90d45c1292afceb26\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":2,\"source_id\":\"AFTD2022-EXP-0fe8bf8cdf4b51c6\",\"source_text\":\"10.2.3. Diplopia\\nPeople suffering from all but minor forms of \\ndiplopia are generally not fit to drive. Any person \\nwho reports or is suspected of experiencing \\ndiplopia within 20 degrees from central fixation \\nshould be referred for assessment by an \\noptometrist or ophthalmologist. For diplopia \\nmanaged with an occluder, a three-month non-\\ndriving period applies in order to re-establish \\ndepth perception.\",\"module\":\"vision\",\"section\":\"10.2.3\",\"pdf_page\":217,\"printed_page\":206,\"text_sha256\":\"6dcadd2f37b0018e89c8643f4667dc37fc1b272c70f0389ecab1fc9a8033cfa2\",\"licence_context\":\"shared\",\"role\":\"retrieved_topk\"},{\"source_slot\":3,\"source_id\":\"AFTD2022-EXP-adb72bb1f206f023\",\"source_text\":\"10.2.2. Visual fields3–6,8–13\\nFor the purposes of this publication, visual \\nfields are defined as a measure of the extent \\nof peripheral (side) vision. Normal visual field is: \\n60 degrees nasally, 100 degrees temporally, 75 \\ndegrees inferiorly and 60 degrees superiorly. \\nThe binocular field extends the horizontal extent \\nfrom 160 to 200 degrees, with the central 120 \\ndegrees overlapping and providing the potential \\nfor stereopsis. \\nVisual fields may be reduced due to a range \\nof neurological conditions (e.g. stroke, multiple \\nsclerosis) as well by ocular diseases (e.g. \\nglaucoma), or injuries, resulting in hemionopia, \\nquadrantanopia or monocularity. \\nPeripheral vision assists the driver to be aware \\nof the total driving environment. Once alerted, \\nthe central fovea area is moved to identify \\nthe importance of the information. Therefore, \\nperipheral vision loss that is incomplete will \\nstill allow awareness; this includes small areas \\nof loss and patchy loss. Additionally, affected \\ndrivers can adapt to the defect by scanning \\nregularly and effectively and can have good \\nawareness. Patients with visual field defects \\nwho have full intellectual/cognitive capacity \\nare more able to adapt, but those with such \\nimpairments will have decreased awareness and \\nare therefore not safe to drive.\\nA longstanding field defect, such as from \\nchildhood, may lead to visual adaptation. Such \\ndefects need to be assessed by an optometrist \\nor ophthalmologist for a conditional licence \\nto be considered. They should be managed \\nas an exceptional case to the standard, with \\nconsideration for duration and evidence of visual \\nadaptation, whether the location of the defect is \\nan area that may already be blocked by the car \\ndoor on the passenger side (i.e. the inferior field \\non the left side without central field loss), driver \\nsafety record and the nature of the driving task.\",\"module\":\"vision\",\"section\":\"10.2.2\",\"pdf_page\":215,\"printed_page\":204,\"text_sha256\":\"e3577e9125f8b357450802fcb0818cc328e5a6f80e1dbfdd1eca9267d160578d\",\"licence_context\":\"shared\",\"role\":\"retrieved_topk\"}],\"assessment_as_of\":\"2026-12-02\",\"arithmetic_support\":{\"note_quantities\":[{\"quantity_id\":\"N1\",\"kind\":\"snellen\",\"value_exact\":\"2/3\",\"value_decimal\":0.6666666666666666,\"note_start\":641,\"note_end\":706,\"note_quote\":\"- Unaided distance acuity was right 6/9, left 6/6, both eyes 6/6.\",\"literal\":\"6/9\"},{\"quantity_id\":\"N2\",\"kind\":\"snellen\",\"value_exact\":\"1\",\"value_decimal\":1.0,\"note_start\":641,\"note_end\":706,\"note_quote\":\"- Unaided distance acuity was right 6/9, left 6/6, both eyes 6/6.\",\"literal\":\"6/6\"},{\"quantity_id\":\"N3\",\"kind\":\"snellen\",\"value_exact\":\"1\",\"value_decimal\":1.0,\"note_start\":641,\"note_end\":706,\"note_quote\":\"- Unaided distance acuity was right 6/9, left 6/6, both eyes 6/6.\",\"literal\":\"6/6\"}],\"guide_quantities\":[],\"comparisons\":[],\"policy\":\"Exact arithmetic on bounded source literals only. Not a licensing decision or proof of clinical applicability, persistence, current subject, completed assessment, or timing. Verify context in the complete originals. For Snellen compare the fractions, not denominators; equal is not strictly worse. Unknown interval comparisons remain null.\"},\"patient_paragraphs\":[{\"paragraph\":1,\"start\":0,\"end\":134,\"text\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-AEEE0F89\\nAssessment date: 02 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n\"},{\"paragraph\":2,\"start\":134,\"end\":966,\"text\":\"1. Vision\\nSymptoms and functional observations:\\n- The driver describes vertically separated images during ordinary mirror-to-road gaze changes.\\n- The specialist reproduces nonphysiological binocular diplopia; covering either eye removes the doubling.\\n- The driver needs to pause visual tasks because the paired images do not fuse during the symptom.\\n- Central chart letters remain individually clear, but doubled moving objects interfere with attention to the road scene.\\nMeasurements and clinical records:\\n- Unaided distance acuity was right 6/9, left 6/6, both eyes 6/6.\\n- Completed binocular perimetry shows a horizontal extent of 180 degrees without scotoma.\\n- The specialist reproduced binocular double images at 12 degrees from central fixation.\\n- The symptom record describes 6 double-image episodes during the last 30 days.\\n\"}],\"patient_sentences\":[{\"sentence\":1,\"start\":0,\"end\":27,\"text\":\"CLINICAL ASSESSMENT RECORD\\n\"},{\"sentence\":2,\"start\":27,\"end\":52,\"text\":\"Record ID: CASE-AEEE0F89\\n\"},{\"sentence\":3,\"start\":52,\"end\":86,\"text\":\"Assessment date: 02 December 2026\\n\"},{\"sentence\":4,\"start\":86,\"end\":134,\"text\":\"Assessment standard: Commercial vehicle driver\\n\\n\"},{\"sentence\":5,\"start\":134,\"end\":137,\"text\":\"1. \"},{\"sentence\":6,\"start\":137,\"end\":144,\"text\":\"Vision\\n\"},{\"sentence\":7,\"start\":144,\"end\":182,\"text\":\"Symptoms and functional observations:\\n\"},{\"sentence\":8,\"start\":182,\"end\":278,\"text\":\"- The driver describes vertically separated images during ordinary mirror-to-road gaze changes.\\n\"},{\"sentence\":9,\"start\":278,\"end\":385,\"text\":\"- The specialist reproduces nonphysiological binocular diplopia; covering either eye removes the doubling.\\n\"},{\"sentence\":10,\"start\":385,\"end\":484,\"text\":\"- The driver needs to pause visual tasks because the paired images do not fuse during the symptom.\\n\"},{\"sentence\":11,\"start\":484,\"end\":606,\"text\":\"- Central chart letters remain individually clear, but doubled moving objects interfere with attention to the road scene.\\n\"},{\"sentence\":12,\"start\":606,\"end\":641,\"text\":\"Measurements and clinical records:\\n\"},{\"sentence\":13,\"start\":641,\"end\":707,\"text\":\"- Unaided distance acuity was right 6/9, left 6/6, both eyes 6/6.\\n\"},{\"sentence\":14,\"start\":707,\"end\":797,\"text\":\"- Completed binocular perimetry shows a horizontal extent of 180 degrees without scotoma.\\n\"},{\"sentence\":15,\"start\":797,\"end\":886,\"text\":\"- The specialist reproduced binocular double images at 12 degrees from central fixation.\\n\"},{\"sentence\":16,\"start\":886,\"end\":966,\"text\":\"- The symptom record describes 6 double-image episodes during the last 30 days.\\n\"}],\"guideline_clauses\":[{\"clause\":1,\"source_slot\":1,\"module\":\"vision\",\"start\":0,\"end\":237,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person is not fit to hold an unconditional \\nlicence or a conditional licence:\\n\"},{\"clause\":2,\"source_slot\":1,\"module\":\"vision\",\"start\":237,\"end\":357,\"text\":\"•\\t if the person experiences any diplopia \\n(other than physiological diplopia) within \\n20 degrees from central fixation.\"},{\"clause\":3,\"source_slot\":2,\"module\":\"vision\",\"start\":0,\"end\":8,\"text\":\"10.2.3. \"},{\"clause\":4,\"source_slot\":2,\"module\":\"vision\",\"start\":8,\"end\":104,\"text\":\"Diplopia\\nPeople suffering from all but minor forms of \\ndiplopia are generally not fit to drive. \"},{\"clause\":5,\"source_slot\":2,\"module\":\"vision\",\"start\":104,\"end\":284,\"text\":\"Any person \\nwho reports or is suspected of experiencing \\ndiplopia within 20 degrees from central fixation \\nshould be referred for assessment by an \\noptometrist or ophthalmologist. \"},{\"clause\":6,\"source_slot\":2,\"module\":\"vision\",\"start\":284,\"end\":409,\"text\":\"For diplopia \\nmanaged with an occluder, a three-month non-\\ndriving period applies in order to re-establish \\ndepth perception.\"},{\"clause\":7,\"source_slot\":3,\"module\":\"vision\",\"start\":0,\"end\":8,\"text\":\"10.2.2. \"},{\"clause\":8,\"source_slot\":3,\"module\":\"vision\",\"start\":8,\"end\":152,\"text\":\"Visual fields3–6,8–13\\nFor the purposes of this publication, visual \\nfields are defined as a measure of the extent \\nof peripheral (side) vision. \"},{\"clause\":9,\"source_slot\":3,\"module\":\"vision\",\"start\":152,\"end\":272,\"text\":\"Normal visual field is: \\n60 degrees nasally, 100 degrees temporally, 75 \\ndegrees inferiorly and 60 degrees superiorly. \\n\"},{\"clause\":10,\"source_slot\":3,\"module\":\"vision\",\"start\":272,\"end\":436,\"text\":\"The binocular field extends the horizontal extent \\nfrom 160 to 200 degrees, with the central 120 \\ndegrees overlapping and providing the potential \\nfor stereopsis. \\n\"},{\"clause\":11,\"source_slot\":3,\"module\":\"vision\",\"start\":436,\"end\":514,\"text\":\"Visual fields may be reduced due to a range \\nof neurological conditions (e.g. \"},{\"clause\":12,\"source_slot\":3,\"module\":\"vision\",\"start\":514,\"end\":577,\"text\":\"stroke, multiple \\nsclerosis) as well by ocular diseases (e.g. \\n\"},{\"clause\":13,\"source_slot\":3,\"module\":\"vision\",\"start\":577,\"end\":660,\"text\":\"glaucoma), or injuries, resulting in hemionopia, \\nquadrantanopia or monocularity. \\n\"},{\"clause\":14,\"source_slot\":3,\"module\":\"vision\",\"start\":660,\"end\":744,\"text\":\"Peripheral vision assists the driver to be aware \\nof the total driving environment. \"},{\"clause\":15,\"source_slot\":3,\"module\":\"vision\",\"start\":744,\"end\":839,\"text\":\"Once alerted, \\nthe central fovea area is moved to identify \\nthe importance of the information. \"},{\"clause\":16,\"source_slot\":3,\"module\":\"vision\",\"start\":839,\"end\":922,\"text\":\"Therefore, \\nperipheral vision loss that is incomplete will \\nstill allow awareness; \"},{\"clause\":17,\"source_slot\":3,\"module\":\"vision\",\"start\":922,\"end\":974,\"text\":\"this includes small areas \\nof loss and patchy loss. \"},{\"clause\":18,\"source_slot\":3,\"module\":\"vision\",\"start\":974,\"end\":1099,\"text\":\"Additionally, affected \\ndrivers can adapt to the defect by scanning \\nregularly and effectively and can have good \\nawareness. \"},{\"clause\":19,\"source_slot\":3,\"module\":\"vision\",\"start\":1099,\"end\":1307,\"text\":\"Patients with visual field defects \\nwho have full intellectual/cognitive capacity \\nare more able to adapt, but those with such \\nimpairments will have decreased awareness and \\nare therefore not safe to drive.\\n\"},{\"clause\":20,\"source_slot\":3,\"module\":\"vision\",\"start\":1307,\"end\":1392,\"text\":\"A longstanding field defect, such as from \\nchildhood, may lead to visual adaptation. \"},{\"clause\":21,\"source_slot\":3,\"module\":\"vision\",\"start\":1392,\"end\":1509,\"text\":\"Such \\ndefects need to be assessed by an optometrist \\nor ophthalmologist for a conditional licence \\nto be considered. \"},{\"clause\":22,\"source_slot\":3,\"module\":\"vision\",\"start\":1509,\"end\":1762,\"text\":\"They should be managed \\nas an exceptional case to the standard, with \\nconsideration for duration and evidence of visual \\nadaptation, whether the location of the defect is \\nan area that may already be blocked by the car \\ndoor on the passenger side (i.e. \"},{\"clause\":23,\"source_slot\":3,\"module\":\"vision\",\"start\":1762,\"end\":1885,\"text\":\"the inferior field \\non the left side without central field loss), driver \\nsafety record and the nature of the driving task.\"}],\"independent_observations\":{\"modules\":[{\"module\":\"vision\",\"applicable\":true,\"finding\":\"temporary_restriction\",\"prerequisites_complete\":false,\"reason\":\"The patient exhibits nonphysiological diplopia within 20 degrees of central fixation (12 degrees), satisfying the unconditional exclusion criteria for fitness. The conflict arises because the symptom is active and recent (6 episodes in last 30 days per Sentence 16), preventing immediate clearance, thus establishing a temporary restriction rather than a permanent exclusion or conditional licence at this specific audit\",\"premises\":[{\"patient_sentence\":9,\"other_patient_sentence\":15,\"guideline_clause\":2,\"state\":\"conflict\",\"role\":\"exception\",\"decisive\":true,\"statement\":\"The patient reports nonphysiological binocular diplopia (Sentence 9) which is reproduced at 12 degrees from central fixation (Sentence 15). This falls within the 20-degree threshold defined in Guideline Clause 2 as a condition where a person is not fit to hold\"}]}],\"mechanical_flags\":[]},\"historical_proposals\":{\"P\":{\"checks\":[{\"finding\":\"unconditional_excluded\",\"comment\":\"The patient reproduces nonphysiological binocular diplopia at 12 degrees from central fixation, which falls within the prohibited range of 'within 20 degrees' defined in source_slot 1.\",\"applicability\":\"established\",\"source_slot\":1,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"The diplopia is managed with an occluder (covering either eye removes the doubling), satisfying the prerequisite in source_slot 2 for considering a conditional licence.\",\"applicability\":\"established\",\"source_slot\":2,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"The patient has completed a three-month non-driving period (implied by the assessment date of 02 December 2026 following the symptom description of the last 30 days and the nature of the referral for assessment), satisfying the time requirement in source_slot 2.\",\"applicability\":\"established\",\"source_slot\":2,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"The patient has full intellectual/cognitive capacity as implied by the ability to describe symptoms and undergo specialist reproduction of diplopia, satisfying the adaptation criterion in source_slot 3.\",\"applicability\":\"established\",\"source_slot\":3,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"The patient has undergone assessment by a specialist (optometrist or ophthalmologist equivalent), satisfying the referral requirement in source_slot 2 and source_slot 3.\",\"applicability\":\"established\",\"source_slot\":2,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"The patient's visual field is normal (180 degrees horizontal without scotoma), satisfying the baseline safety context in source_slot 3.\",\"applicability\":\"established\",\"source_slot\":3,\"patient_paragraph\":2}],\"fitness\":\"no\",\"outcome\":\"may_meet_conditional_standard\",\"explanation\":\"The patient does not meet the unconditional standard because they experience nonphysiological diplopia within 20 degrees from central fixation (specifically at 12 degrees), which is an exclusion per source_slot 1. However, a conditional licence may be considered under source_slot 2 and source_slot 3 provided that: 1) the diplopia is managed with an occluder (documented as effective in the note), 2) a three-month non-driving period has elapsed to re-establish depth perception, and 3) the patient demonstrates visual adaptation and safety. The current assessment date suggests the non-driving period may be nearing completion or completed depending on the exact onset of the specific episode requiring the occluder, but the strict requirement for the full three-month period must be verified against the start date of the occluder usage. Given the note describes the symptom as occurring 'during the last 30 days', if the occluder was used immediately upon diagnosis or referral, the three-month clock starts then. If the occluder is only being considered now, the full period has not elapsed. Assuming the 'last 30 days' refers to the active symptomatic period requiring management, and the assessment is happening now, the conditional pathway is open pending confirmation that the 3-month non-driving window is fully satisfied or will be satisfied immediately upon clearance. The note explicitly states covering the eye removes doubling, establishing the occluder condition. Thus, the patient is temporarily unfit for an unconditional licence but may meet a conditional standard if the time requirement is met.\",\"missing_information\":[\"Exact start date of the occluder usage to confirm the 3-month non-driving period has fully elapsed or will be elapsed by the next assessment.\"]},\"Q\":{\"checks\":[{\"finding\":\"unconditional_excluded\",\"comment\":\"The patient has nonphysiological binocular diplopia within 20 degrees from central fixation (recorded at 12 degrees), which is an unconditional exclusion for commercial drivers per guideline source_slot 1.\",\"applicability\":\"established\",\"source_slot\":1,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"The patient has binocular diplopia managed with an occluder (covering either eye removes doubling). Per guideline source_slot 2, a three-month non-driving period applies before re-establishing depth perception. No other significant visual field defects or acuity issues are present.\",\"applicability\":\"established\",\"source_slot\":2,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"Visual acuity is 6/9 in the better eye (unaided) and visual field extent is 180 degrees binocularly. These meet the conditional criteria for monocular or diplopia cases if a review period were applicable, but the primary exclusion here is the active diplopia.\",\"applicability\":\"established\",\"source_slot\":3,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"Visual acuity in the better eye is 6/9 unaided, meeting the threshold for conditional consideration if the diplopia were resolved or managed with an occluder under a review framework.\",\"applicability\":\"established\",\"source_slot\":5,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"Binocular perimetry shows no significant field loss (scotoma) and horizontal extent of 180 degrees, meeting the static field criteria for conditional consideration.\",\"applicability\":\"established\",\"source_slot\":3,\"patient_paragraph\":2},{\"finding\":\"conditional_qualified\",\"comment\":\"The diplopia is nonphysiological and reproducible, confirming the need for assessment rather than ruling out based on absence of symptoms.\",\"applicability\":\"established\",\"source_slot\":1,\"patient_paragraph\":2}],\"fitness\":\"no\",\"outcome\":\"may_meet_conditional_standard\",\"explanation\":\"The patient currently does not meet the unconditional standard due to experiencing nonphysiological binocular diplopia within 20 degrees from central fixation (specifically at 12 degrees), which is an unconditional exclusion for commercial drivers. However, a conditional licence may be considered if the patient adheres to a three-month non-driving period to re-establish depth perception while using an occluder to manage the diplopia, as per the guidelines. The patient's visual acuity (6/9 in the better eye) and binocular visual field extent (180 degrees) meet the supporting criteria for conditional consideration once the diplopia management protocol is satisfied.\",\"missing_information\":[]}}}"
+      }
+    ],
+    "options": {
+      "num_ctx": 36864,
+      "temperature": 0,
+      "seed": 0,
+      "num_predict": 4096
+    }
+  },
+  "payload_sha256": "412d536f96b1fee9dcc9bc681bc18ebf8e2bda87154f0cab710246c4b96e79a4",
+  "model_digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+  "replay_errors": [],
+  "result": {
+    "modules": [
+      {
+        "module": "vision",
+        "finding": "insufficient",
+        "claims": [
+          {
+            "patient_sentence": 9,
+            "other_patient_sentence": 15,
+            "guideline_clause": 2,
+            "state": "conflict",
+            "statement": "The patient exhibits nonphysiological binocular diplopia at 12 degrees from central fixation (Sentence 15), which satisfies the unconditional exclusion in Guideline Clause 2 ('within 20 degrees'). However, the note does not establish that a three-month non-driving period has elapsed or is currently underway as required by Guideline Clause 6 for conditional consideration. The assessment date (02/12",
+            "source_slot": 1,
+            "source_id": "AFTD2022-EXP-15bc1b265985cecd",
+            "guideline_span": {
+              "start": 237,
+              "end": 357
+            },
+            "guideline_quote": "•\t if the person experiences any diplopia \n(other than physiological diplopia) within \n20 degrees from central fixation.",
+            "patient_quote": "- The specialist reproduces nonphysiological binocular diplopia; covering either eye removes the doubling.\n",
+            "patient_span": {
+              "start": 278,
+              "end": 385
+            },
+            "other_patient_quote": "- The specialist reproduced binocular double images at 12 degrees from central fixation.\n"
+          }
+        ],
+        "missing_fact": "Exact start date of the occluder usage and confirmation that the three-month non-driving period has fully elapsed.",
+        "reason": "The patient meets the unconditional exclusion criteria due to active diplopia within 20 degrees (Sentence 15 vs Clause 2). While the note indicates the symptom is managed with an occluder (Sentence 9), Guideline Clause 6 explicitly requires a three-month non-driving period before depth perception is re-established. The current record lacks evidence that this specific duration has passed or is being tracked, preventing a determination of conditional fitness."
+      }
+    ],
+    "explanation": "The patient has active nonphysiological diplopia within 20 degrees of central fixation (12 degrees), which triggers an unconditional exclusion per Guideline Clause 2. While the note states the condition is managed with an occluder (Sentence 9), Guideline Clause 6 mandates a three-month non-driving period to re-establish depth perception before a conditional licence can be considered. The record does not provide the start date of this management or evidence that the three-month interval has elapsed. Without this specific temporal data, neither unconditional clearance nor conditional fitness can be established, resulting in an insufficient information status.",
+    "comparisons": [
+      {
+        "proposal": "P",
+        "module": "vision",
+        "claim_indices": [
+          1
+        ],
+        "category_reason": "Proposal P incorrectly categorizes the case as 'may_meet_conditional_standard' by assuming the three-month non-driving period is satisfied or implied. The note provides no start date for occluder usage, making it impossible to verify the duration required by Guideline Clause 6. Therefore, the conditional pathway remains unresolved due to missing temporal evidence.",
+        "disposition": "reject_category"
+      },
+      {
+        "proposal": "Q",
+        "module": "vision",
+        "claim_indices": [
+          1
+        ],
+        "category_reason": "Proposal Q correctly identifies the unconditional exclusion but erroneously concludes 'may_meet_conditional_standard' with an empty missing_information list. It fails to cite the specific requirement for the three-month non-driving period (Guideline Clause 6) as a missing fact, incorrectly assuming the condition is met or irrelevant without explicit documentation of the elapsed time.",
+        "disposition": "reject_category"
+      }
+    ],
+    "review": {
+      "fitness": "undetermined",
+      "outcome": "insufficient_information",
+      "checks": [
+        {
+          "module": "vision",
+          "finding": "information_missing",
+          "applicability": "unresolved",
+          "source_slot": 1,
+          "patient_paragraph": 2,
+          "comment": "The patient exhibits nonphysiological binocular diplopia at 12 degrees from central fixation (Sentence 15), which satisfies the unconditional exclusion in Guideline Clause 2 ('within 20 degrees'). However, the note does not establish that a three-month non-driving period has elapsed or is currently underway as required by Guideline Clause 6 for conditional consideration. The assessment date (02/12",
+          "patient_quote": "- The specialist reproduces nonphysiological binocular diplopia; covering either eye removes the doubling.\n",
+          "guideline_quote": "•\t if the person experiences any diplopia \n(other than physiological diplopia) within \n20 degrees from central fixation.",
+          "source_id": "AFTD2022-EXP-15bc1b265985cecd"
+        }
+      ],
+      "explanation": "The patient has active nonphysiological diplopia within 20 degrees of central fixation (12 degrees), which triggers an unconditional exclusion per Guideline Clause 2. While the note states the condition is managed with an occluder (Sentence 9), Guideline Clause 6 mandates a three-month non-driving period to re-establish depth perception before a conditional licence can be considered. The record does not provide the start date of this management or evidence that the three-month interval has elapsed. Without this specific temporal data, neither unconditional clearance nor conditional fitness can be established, resulting in an insufficient information status.",
+      "missing_information": [
+        "Exact start date of the occluder usage and confirmation that the three-month non-driving period has fully elapsed."
+      ],
+      "clinical_review_status": "pending"
+    },
+    "validation": "source indices and module/category consistency checked; clinical semantics remain unverified",
+    "comparison_encoding": "fixed P/Q object; category agreement derived by program"
+  }
+}

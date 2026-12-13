@@ -65,9 +65,7 @@ class AssessmentJobs:
                 )
             result = json.loads((run / "rule_result.json").read_text(encoding="utf-8"))
             evidence = json.loads((run / "evidence_pack.json").read_text(encoding="utf-8"))
-            structured_case = json.loads(
-                (run / "structured_case.json").read_text(encoding="utf-8")
-            )
+            structured_case = json.loads((run / "structured_case.json").read_text(encoding="utf-8"))
             judgment_path = run / "llm_judgment.json"
             model_judgment = (
                 json.loads(judgment_path.read_text(encoding="utf-8"))
@@ -92,8 +90,7 @@ class AssessmentJobs:
                                 "printed_page": citation.printed_page,
                                 "pdf_page": citation.pdf_page,
                                 "quote": citation.evidence_text,
-                                "url": f"/guideline/highlight/{citation.source_id}.pdf"
-                                "#page=1",
+                                "url": f"/guideline/highlight/{citation.source_id}.pdf#page=1",
                             }
                         )
             evidence_by_rule = {
@@ -148,8 +145,7 @@ class AssessmentJobs:
                         "printed_page": citation.get("printed_page"),
                         "pdf_page": pdf_page,
                         "quote": citation.get("source_text") or citation.get("evidence_text"),
-                        "url": f"/guideline/highlight/{citation['source_id']}.pdf"
-                        + "#page=1",
+                        "url": f"/guideline/highlight/{citation['source_id']}.pdf" + "#page=1",
                     }
             missing_summary = [
                 {
@@ -196,14 +192,11 @@ class AssessmentJobs:
                     else ""
                 ),
             }
-            triggered_rule_ids = {
-                item.get("rule_id") for item in result.get("triggered_rules", [])
-            }
+            triggered_rule_ids = {item.get("rule_id") for item in result.get("triggered_rules", [])}
             facts = structured_case.get("facts", {})
             if (
                 "HEAR-COM-SCREEN-001" in triggered_rule_ids
-                and facts.get("hearing.clinical_assessment", {}).get("value")
-                == "no_hearing_loss"
+                and facts.get("hearing.clinical_assessment", {}).get("value") == "no_hearing_loss"
             ):
                 form_suggestions["hearing_aid"] = False
             if (

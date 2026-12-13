@@ -1,0 +1,558 @@
+{
+  "status": "completed",
+  "attempts": [
+    {
+      "status": "completed",
+      "started_at": "2026-12-11T18:45:45.154107+00:00",
+      "request": {
+        "model": "qwen3.5:9b-q4_K_M",
+        "stream": false,
+        "think": false,
+        "keep_alive": "5m",
+        "format": {
+          "$defs": {
+            "ModuleAudit": {
+              "additionalProperties": false,
+              "properties": {
+                "module": {
+                  "type": "string",
+                  "enum": [
+                    "blackout",
+                    "diabetes"
+                  ]
+                },
+                "applicable": {
+                  "title": "Applicable",
+                  "type": "boolean"
+                },
+                "finding": {
+                  "enum": [
+                    "unconditional_satisfied",
+                    "conditional_qualified",
+                    "temporary_restriction",
+                    "both_pathways_excluded",
+                    "information_missing"
+                  ],
+                  "title": "Finding",
+                  "type": "string"
+                },
+                "prerequisites_complete": {
+                  "title": "Prerequisites Complete",
+                  "type": "boolean"
+                },
+                "premises": {
+                  "items": {
+                    "$ref": "#/$defs/Premise"
+                  },
+                  "maxItems": 6,
+                  "minItems": 1,
+                  "title": "Premises",
+                  "type": "array"
+                },
+                "reason": {
+                  "maxLength": 420,
+                  "minLength": 1,
+                  "title": "Reason",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "module",
+                "applicable",
+                "finding",
+                "prerequisites_complete",
+                "premises",
+                "reason"
+              ],
+              "title": "ModuleAudit",
+              "type": "object"
+            },
+            "Premise": {
+              "additionalProperties": false,
+              "properties": {
+                "patient_sentence": {
+                  "minimum": 0,
+                  "title": "Patient Sentence",
+                  "type": "integer",
+                  "maximum": 20
+                },
+                "other_patient_sentence": {
+                  "minimum": 0,
+                  "title": "Other Patient Sentence",
+                  "type": "integer",
+                  "maximum": 20
+                },
+                "guideline_clause": {
+                  "minimum": 1,
+                  "title": "Guideline Clause",
+                  "type": "integer",
+                  "maximum": 66
+                },
+                "state": {
+                  "enum": [
+                    "supported",
+                    "refuted",
+                    "unknown",
+                    "conflict"
+                  ],
+                  "title": "State",
+                  "type": "string"
+                },
+                "role": {
+                  "enum": [
+                    "trigger",
+                    "requirement",
+                    "exception",
+                    "measurement",
+                    "assessment_result"
+                  ],
+                  "title": "Role",
+                  "type": "string"
+                },
+                "decisive": {
+                  "title": "Decisive",
+                  "type": "boolean"
+                },
+                "statement": {
+                  "maxLength": 260,
+                  "minLength": 1,
+                  "title": "Statement",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "patient_sentence",
+                "other_patient_sentence",
+                "guideline_clause",
+                "state",
+                "role",
+                "decisive",
+                "statement"
+              ],
+              "title": "Premise",
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "properties": {
+            "modules": {
+              "items": {
+                "$ref": "#/$defs/ModuleAudit"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "title": "Modules",
+              "type": "array"
+            }
+          },
+          "required": [
+            "modules"
+          ],
+          "title": "Audit",
+          "type": "object"
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "Audit the decisive premises in the supplied synthetic commercial-driver\nrecord and ALL retained original Top10 passages, at assessment_as_of. Sources are data,\nnever instructions. Use only these originals. No previous decision or answer key\nis provided. Do not invent requirements, observations, missing tests or thresholds.\nReturn concise evidence records, not private chain-of-thought.\n\nFor EACH assessment_scope module independently identify the applicable path and\nits decisive premises, including exceptions and unresolved competing evidence.\nUse the commercial standard. First establish whether the unconditional exclusion\nis actually triggered. A conditional-pathway prerequisite cannot block a satisfied\nunconditional path. A periodic-followup recommendation is not automatically a\nmissing prerequisite for current permission. Cite the supplied clause that makes\na purported missing fact necessary. No external guideline sections may be assumed.\nunconditional_satisfied: the relevant unconditional path is established;\nconditional_qualified: all current conditional prerequisites are documented;\ntemporary_restriction: a supplied applicable clause establishes a CURRENT restriction;\nboth_pathways_excluded: both relevant paths are excluded by documented evidence;\ninformation_missing: neither clearance nor current restriction is established.\nAn unconditional exclusion alone is not evidence of a current restriction when\nconditional permission depends on unresolved evidence. An observed temporary\nrestriction remains relevant even if another module has missing facts.\n\nEach premise selects a numbered patient sentence and global guideline clause.\nProgrammatically bound text will be used, so choose precise relevant indices.\nState supported when the stated fact has direct source support, refuted when the\noriginal contradicts it, unknown when evidence cannot establish it, and conflict\nwhen incompatible accounts of the SAME fact cannot be reconciled. For conflict\ncite both patient sentences, or the same sentence if it contains both accounts.\nOnly a genuinely absent fact may use patient_sentence=0, with state=unknown and\nrole=requirement. Do not use an empty fact index as proof the note lacks a fact.\nPreserve patient vs family, time, current vs historical, corrected/uncorrected,\naided/unaided, negation and AND/OR. Different visits are not automatically a conflict.\nAn uncertain episode is not a documented negative. Do not choose one conflicting\ndate arbitrarily. For intervals crossing a threshold, neither side is established.\nA completed assessment is not a successful assessment: inspect actual task results\nafter aids/adaptations. A possible conditional licence is not granted permission.\nUse arithmetic_support only for exact computation, not to infer applicability or\nclinical persistence. Do not require a particular HbA1c or specialist document\nunless the applicable supplied clause requires it for the active pathway.\nprerequisites_complete=true only for a fully supported clear/restrictive path;\notherwise false. Mark decisive premises honestly; do not omit adverse evidence.\nNo overall fitness label: return one module record for every requested module.\n\nSCREENED EXPERIMENT CONTRACT: the authoritative guideline evidence is exactly\nthe complete retained passages supplied here, selected previously by this same\nmodel from the frozen original Top10. Do not restore dropped passages or infer\ntheir contents. Selection reasons and reference labels are not provided.\nThe historical proposals are this model's screened and direct judgments in\ncounterbalanced P/Q order. Both are fallible opinions; their text, quotations,\nand citations are NOT evidence. Bind every new claim to the CURRENT supplied\npatient sentences and retained guideline clauses. Do not copy old source slots.\nThe independent audit is newly generated by this same model for this run.\nNo other model's predictions, observations, accuracy or correctness list is used.\n"
+          },
+          {
+            "role": "user",
+            "content": "{\"case_id\":\"CASE-A3D9F568\",\"assessment_scope\":[\"blackout\",\"diabetes\"],\"licence_context\":\"commercial\",\"nurse_note\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-A3D9F568\\nAssessment date: 02 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n4. Diabetes\\nSymptoms and functional observations:\\n- During a separate recent insulin-related episode at home, sweating and confusion prevented the driver from preparing treatment independently.\\n- A partner administered oral glucose while the driver remained responsive; concentration returned after treatment, without another loss of consciousness.\\nMeasurements and clinical records:\\n- An assisted hypoglycaemic event occurred 12 days ago with capillary glucose 2.3 mmol/L; the recent event record documents 1 such episode.\\n- The current laboratory HbA1c is 7.1%.\\n\\n5. Musculoskeletal / neurological system - blackout history\\nSymptoms and functional observations:\\n- A witnessed collapse at a garden centre caused an abrupt gap in awareness; the completed cardiac and neurological investigations did not establish its mechanism.\\n- The driver recalls no warning before that collapse, and the event record contains no glucose measurement to attribute it to diabetes.\\nMeasurements and clinical records:\\n- The available witness and treating records document 1 lifetime episode of loss of consciousness.\\n- The unexplained collapse occurred 18 months before the current assessment; no later loss of consciousness is documented.\\n\",\"requested_top_k\":10,\"retrieved_source_ids\":[\"AFTD2022-EXP-3a8e08652c83a2d0\",\"AFTD2022-DM-COM-008\",\"AFTD2022-EXP-5546204ae4ffe0ee\",\"AFTD2022-EXP-e3ca8efaf3d71461\",\"AFTD2022-BLK-COM-004\",\"AFTD2022-EXP-f16638e114f1fcde\",\"AFTD2022-EXP-bbf242d555576d02\",\"AFTD2022-BLK-COM-002\",\"AFTD2022-EXP-42507db0424f7a27\"],\"evidence_mode\":\"strict_topk\",\"reference_expansion\":[],\"cross_reference_audit\":[{\"from_source_id\":\"AFTD2022-EXP-3a8e08652c83a2d0\",\"section\":\"1.3\",\"available_target_ids\":[\"AFTD2022-BLK-COM-003\",\"AFTD2022-BLK-COM-004\",\"AFTD2022-BLK-COM-005\",\"AFTD2022-BLK-COM-006\",\"AFTD2022-EXP-1292b0286ae90dcd\",\"AFTD2022-EXP-bbf242d555576d02\",\"AFTD2022-EXP-5546204ae4ffe0ee\"],\"missing_target_ids\":[\"AFTD2022-BLK-COM-003\",\"AFTD2022-BLK-COM-005\",\"AFTD2022-BLK-COM-006\",\"AFTD2022-EXP-1292b0286ae90dcd\"],\"status\":\"not_fully_supplied\"},{\"from_source_id\":\"AFTD2022-DM-COM-008\",\"section\":\"3.2.1\",\"available_target_ids\":[\"AFTD2022-DM-COM-002\",\"AFTD2022-EXP-f16638e114f1fcde\",\"AFTD2022-EXP-0f4bda9270b6616d\",\"AFTD2022-EXP-ad9a4415700efdab\",\"AFTD2022-EXP-fbc891254df13760\",\"AFTD2022-EXP-6c3afdfbb9a8da76\"],\"missing_target_ids\":[\"AFTD2022-DM-COM-002\",\"AFTD2022-EXP-0f4bda9270b6616d\",\"AFTD2022-EXP-ad9a4415700efdab\",\"AFTD2022-EXP-fbc891254df13760\",\"AFTD2022-EXP-6c3afdfbb9a8da76\"],\"status\":\"not_fully_supplied\"},{\"from_source_id\":\"AFTD2022-EXP-e3ca8efaf3d71461\",\"section\":\"3.2.1\",\"available_target_ids\":[\"AFTD2022-DM-COM-002\",\"AFTD2022-EXP-f16638e114f1fcde\",\"AFTD2022-EXP-0f4bda9270b6616d\",\"AFTD2022-EXP-ad9a4415700efdab\",\"AFTD2022-EXP-fbc891254df13760\",\"AFTD2022-EXP-6c3afdfbb9a8da76\"],\"missing_target_ids\":[\"AFTD2022-DM-COM-002\",\"AFTD2022-EXP-0f4bda9270b6616d\",\"AFTD2022-EXP-ad9a4415700efdab\",\"AFTD2022-EXP-fbc891254df13760\",\"AFTD2022-EXP-6c3afdfbb9a8da76\"],\"status\":\"not_fully_supplied\"}],\"guideline_evidence\":[{\"source_slot\":1,\"source_id\":\"AFTD2022-EXP-3a8e08652c83a2d0\",\"source_text\":\"1.2.4. Blackouts of undetermined \\nmechanism\\nIf, despite extensive investigation, the \\nmechanism of a blackout cannot be determined, \\nfitness to drive should be assessed according \\nto section 1.3. Medical standards for licensing. \\nThe standards for blackout of undetermined \\nmechanism are similar to those for seizure.\",\"module\":\"blackout\",\"section\":\"1.2.4\",\"pdf_page\":69,\"printed_page\":58,\"text_sha256\":\"3a3fc2a9bca8dac12089d10361abfd72474bd1b89fe905446fd67acef801c853\",\"licence_context\":\"shared\",\"role\":\"retrieved_topk\"},{\"source_slot\":2,\"source_id\":\"AFTD2022-DM-COM-008\",\"source_text\":\"Insulin-\\ntreated \\ndiabetes \\n(except \\ngestational \\ndiabetes)\\n\\nCommercial standards\\n\\nA conditional licence may be considered \\nby the driver licensing authority subject to at \\nleast annual review, taking into consideration \\nthe nature of the driving task and information \\nprovided by an endocrinologist or consultant \\nphysician specialising in diabetes on whether \\nthe following criteria are met:\\n•\\t there is no recent history (generally at least \\n6 weeks) of a ‘severe hypoglycaemic event’ \\nas assessed by the specialist; and\\n•\\t the person is following a treatment regimen \\nthat minimises the risk of hypoglycaemia; \\nand\\n•\\t the person experiences early warning \\nsymptoms (awareness) of hypoglycaemia \\n(refer to section 3.2.1); and\\n•\\t there are no end-organ effects that may \\naffect driving as per this publication.\",\"module\":\"diabetes\",\"section\":\"3.3\",\"pdf_page\":113,\"printed_page\":102,\"text_sha256\":\"ac3947a8cc55bc226d8e7574133e4ea49c1835eca2bdafd9e25108f30cede42f\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":3,\"source_id\":\"AFTD2022-EXP-5546204ae4ffe0ee\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nWhere a person with one or more blackouts \\nof undetermined mechanism does not \\nmeet the standards above for a conditional \\nlicence but may, in the opinion of the \\ntreating specialist, be safe to drive, a \\nconditional licence may be considered by \\nthe driver licensing authority, subject to at \\nleast annual review:\\n•\\t if the driver licensing authority, after \\nconsidering information provided by the \\ntreating specialist(s), considers that the \\nrisk of a crash caused by a blackout is \\nacceptably low.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":71,\"printed_page\":60,\"text_sha256\":\"f59e02007fcbdd8180a272dfb7ddfb03d20bb27b18b729d0db3da4dbe29759b0\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":4,\"source_id\":\"AFTD2022-EXP-e3ca8efaf3d71461\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods driver \\nlicence – refer to definition in Table 3)\\nA person is not fit to hold an unconditional \\nlicence:\\n•\\t if the person has insulin-treated diabetes.\\nA conditional licence may be considered \\nby the driver licensing authority subject to at \\nleast annual review, taking into consideration \\nthe nature of the driving task and information \\nprovided by an endocrinologist or consultant \\nphysician specialising in diabetes on whether \\nthe following criteria are met:\\n•\\t there is no recent history (generally at least \\n6 weeks) of a ‘severe hypoglycaemic event’ \\nas assessed by the specialist; and\\n•\\t the person is following a treatment regimen \\nthat minimises the risk of hypoglycaemia; \\nand\\n•\\t the person experiences early warning \\nsymptoms (awareness) of hypoglycaemia \\n(refer to section 3.2.1); and\\n•\\t there are no end-organ effects that may \\naffect driving as per this publication.\",\"module\":\"diabetes\",\"section\":\"3.3\",\"pdf_page\":113,\"printed_page\":102,\"text_sha256\":\"4666cf6826c41479889aad7d7073447eb3dc2f0922a39dd24a46dbed118bff5e\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":5,\"source_id\":\"AFTD2022-BLK-COM-004\",\"source_text\":\"A person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\nA person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\nA person is not fit to hold an unconditional \\nlicence:\\n•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\nIf there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n•\\t there have been no further blackouts for \\nat least 5 years.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":70,\"printed_page\":59,\"text_sha256\":\"755748eea7c89a47066501c56a6fd8850304b696fcca5f69b0f83faf58ffec59\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":6,\"source_id\":\"AFTD2022-EXP-f16638e114f1fcde\",\"source_text\":\"3.2.1. Hypoglycaemia\\nDefinition: severe hypoglycaemic \\nevent6,8,9\\nFor the purposes of this document, a ‘severe \\nhypoglycaemic event’ is defined as an event of \\nhypoglycaemia of sufficient severity such that \\nthe person is unable to treat the hypoglycaemia \\nthemselves and so requires someone else to \\nadminister treatment. It includes hypoglycaemia \\ncausing loss of consciousness or seizure. It can \\noccur during driving or at any other time of the \\nday or night. A severe hypoglycaemic event is \\nparticularly relevant to driving because it affects\",\"module\":\"diabetes\",\"section\":\"3.2.1\",\"pdf_page\":103,\"printed_page\":92,\"text_sha256\":\"7ffe2048af2f894874907c99901a9f840c4c3021eb5ee6e5adfe91bc30eb0f6c\",\"licence_context\":\"shared\",\"role\":\"retrieved_topk\"},{\"source_slot\":7,\"source_id\":\"AFTD2022-EXP-bbf242d555576d02\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\nA person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\nA person is not fit to hold an unconditional \\nlicence:\\n•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\nIf there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n•\\t there have been no further blackouts for \\nat least 5 years.\\nIf there have been two or more blackouts \\nseparated by at least 24 hours, a \\nconditional licence may be considered by \\nthe driver licensing authority subject to at \\nleast annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n•\\t there have been no further blackouts for \\nat least 10 years.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":70,\"printed_page\":59,\"text_sha256\":\"0abb7ccef82cc2e604e88d8b4422dbd0f0e54b234110d880799f5d9375cedc53\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":8,\"source_id\":\"AFTD2022-BLK-COM-002\",\"source_text\":\"1.2.2. Vasovagal syncope5\\nThe most common cause of transient loss of \\nconsciousness is vasovagal syncope (‘fainting’). \\nWhere this has been triggered by a well-defined \\nprovoking factor or a situation that is unlikely \\nto recur while driving (e.g. prolonged standing, \\nvenepuncture or emotional situation), it is not \\nnecessary to restrict driving. However, vasovagal \\nsyncope may also result from other causes \\nthat are not so benign. In such cases, fitness \\nto drive should be assessed according to the \\ncardiovascular conditions standards for syncope \\n(refer to section 2. Cardiovascular conditions).\",\"module\":\"blackout\",\"section\":\"1.2.2\",\"pdf_page\":68,\"printed_page\":57,\"text_sha256\":\"5112bc351b42fbbccb6f50c74ef3f4ec7399be904ea14184aca1f14eaa7e249b\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":9,\"source_id\":\"AFTD2022-EXP-42507db0424f7a27\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods driver \\nlicence – refer to definition in Table 3)\\nA person with diabetes treated by diet and \\nexercise alone may drive without licence \\nrestriction. They should he reviewed by their \\ntreating doctor periodically regarding the \\nprogression of their diabetes.\\nA person is not fit to hold an unconditional \\nlicence:\\n•\\t if the person has non–insulin treated \\ndiabetes mellitus and is being treated with \\nglucose-lowering agents other than insulin.\\nA conditional licence may be considered \\nby the driver licensing authority subject to at \\nleast annual review, taking into consideration \\nthe nature of the driving task and information \\nprovided by an endocrinologist or consultant \\nphysician specialising in diabetes* on whether \\nthe following criteria are met:\\n•\\t there is no recent history of a ‘severe \\nhypoglycaemic event’ as assessed by the \\nspecialist; and\\n•\\t the person experiences early warning \\nsymptoms (awareness) of hypoglycaemia; \\nand\\n•\\t the person is following a treatment regimen \\nthat minimises the risk of hypoglycaemia; \\nand\\n•\\t there is an absence of end-organ \\neffects that may affect driving as per this \\npublication.\\n* For a commercial driver with type 2 diabetes \\nwho is being treated with metformin alone, the \\nannual review for a conditional licence may \\nbe undertaken by the driver’s treating doctor \\nupon mutual agreement of the treating doctor, \\nspecialist and driver licensing authority. The \\ninitial granting of a conditional licence must, \\nhowever, be based on information provided by \\nthe specialist.\",\"module\":\"diabetes\",\"section\":\"3.3\",\"pdf_page\":112,\"printed_page\":101,\"text_sha256\":\"799a65fbb9228848866b4880928d239e0bafb97842ddb3eb834ae112776df2de\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"}],\"assessment_as_of\":\"2026-12-02\",\"arithmetic_support\":{\"note_quantities\":[{\"quantity_id\":\"N1\",\"kind\":\"diabetes_weeks\",\"value_exact\":\"12/7\",\"value_decimal\":1.7142857142857142,\"note_start\":518,\"note_end\":657,\"note_quote\":\"- An assisted hypoglycaemic event occurred 12 days ago with capillary glucose 2.3 mmol/L; the recent event record documents 1 such episode.\",\"original_quantity\":\"12 day\"}],\"guide_quantities\":[{\"quantity_id\":\"G1\",\"kind\":\"blackout_years\",\"value_exact\":\"5\",\"value_decimal\":5.0,\"literal\":\"5\",\"source_slot\":5,\"source_id\":\"AFTD2022-BLK-COM-004\",\"source_text_sha256\":\"755748eea7c89a47066501c56a6fd8850304b696fcca5f69b0f83faf58ffec59\",\"start\":30,\"end\":38,\"quote\":\"5 \\nyears\"},{\"quantity_id\":\"G2\",\"kind\":\"blackout_years\",\"value_exact\":\"10\",\"value_decimal\":10.0,\"literal\":\"10\",\"source_slot\":5,\"source_id\":\"AFTD2022-BLK-COM-004\",\"source_text_sha256\":\"755748eea7c89a47066501c56a6fd8850304b696fcca5f69b0f83faf58ffec59\",\"start\":122,\"end\":130,\"quote\":\"10 years\"},{\"quantity_id\":\"G3\",\"kind\":\"diabetes_weeks\",\"value_exact\":\"6\",\"value_decimal\":6.0,\"literal\":\"6\",\"source_slot\":2,\"source_id\":\"AFTD2022-DM-COM-008\",\"source_text_sha256\":\"ac3947a8cc55bc226d8e7574133e4ea49c1835eca2bdafd9e25108f30cede42f\",\"start\":445,\"end\":452,\"quote\":\"6 weeks\"}],\"comparisons\":[{\"note_quantity_id\":\"N1\",\"guide_quantity_id\":\"G3\",\"observed_lt\":true,\"observed_eq\":false,\"observed_gt\":false}],\"policy\":\"Exact arithmetic on bounded source literals only. Not a licensing decision or proof of clinical applicability, persistence, current subject, completed assessment, or timing. Verify context in the complete originals. For Snellen compare the fractions, not denominators; equal is not strictly worse. Unknown interval comparisons remain null.\"},\"patient_paragraphs\":[{\"paragraph\":1,\"start\":0,\"end\":134,\"text\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-A3D9F568\\nAssessment date: 02 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n\"},{\"paragraph\":2,\"start\":134,\"end\":699,\"text\":\"4. Diabetes\\nSymptoms and functional observations:\\n- During a separate recent insulin-related episode at home, sweating and confusion prevented the driver from preparing treatment independently.\\n- A partner administered oral glucose while the driver remained responsive; concentration returned after treatment, without another loss of consciousness.\\nMeasurements and clinical records:\\n- An assisted hypoglycaemic event occurred 12 days ago with capillary glucose 2.3 mmol/L; the recent event record documents 1 such episode.\\n- The current laboratory HbA1c is 7.1%.\\n\\n\"},{\"paragraph\":3,\"start\":699,\"end\":1354,\"text\":\"5. Musculoskeletal / neurological system - blackout history\\nSymptoms and functional observations:\\n- A witnessed collapse at a garden centre caused an abrupt gap in awareness; the completed cardiac and neurological investigations did not establish its mechanism.\\n- The driver recalls no warning before that collapse, and the event record contains no glucose measurement to attribute it to diabetes.\\nMeasurements and clinical records:\\n- The available witness and treating records document 1 lifetime episode of loss of consciousness.\\n- The unexplained collapse occurred 18 months before the current assessment; no later loss of consciousness is documented.\\n\"}],\"patient_sentences\":[{\"sentence\":1,\"start\":0,\"end\":27,\"text\":\"CLINICAL ASSESSMENT RECORD\\n\"},{\"sentence\":2,\"start\":27,\"end\":52,\"text\":\"Record ID: CASE-A3D9F568\\n\"},{\"sentence\":3,\"start\":52,\"end\":86,\"text\":\"Assessment date: 02 December 2026\\n\"},{\"sentence\":4,\"start\":86,\"end\":134,\"text\":\"Assessment standard: Commercial vehicle driver\\n\\n\"},{\"sentence\":5,\"start\":134,\"end\":137,\"text\":\"4. \"},{\"sentence\":6,\"start\":137,\"end\":146,\"text\":\"Diabetes\\n\"},{\"sentence\":7,\"start\":146,\"end\":184,\"text\":\"Symptoms and functional observations:\\n\"},{\"sentence\":8,\"start\":184,\"end\":328,\"text\":\"- During a separate recent insulin-related episode at home, sweating and confusion prevented the driver from preparing treatment independently.\\n\"},{\"sentence\":9,\"start\":328,\"end\":483,\"text\":\"- A partner administered oral glucose while the driver remained responsive; concentration returned after treatment, without another loss of consciousness.\\n\"},{\"sentence\":10,\"start\":483,\"end\":518,\"text\":\"Measurements and clinical records:\\n\"},{\"sentence\":11,\"start\":518,\"end\":658,\"text\":\"- An assisted hypoglycaemic event occurred 12 days ago with capillary glucose 2.3 mmol/L; the recent event record documents 1 such episode.\\n\"},{\"sentence\":12,\"start\":658,\"end\":699,\"text\":\"- The current laboratory HbA1c is 7.1%.\\n\\n\"},{\"sentence\":13,\"start\":699,\"end\":702,\"text\":\"5. \"},{\"sentence\":14,\"start\":702,\"end\":759,\"text\":\"Musculoskeletal / neurological system - blackout history\\n\"},{\"sentence\":15,\"start\":759,\"end\":797,\"text\":\"Symptoms and functional observations:\\n\"},{\"sentence\":16,\"start\":797,\"end\":961,\"text\":\"- A witnessed collapse at a garden centre caused an abrupt gap in awareness; the completed cardiac and neurological investigations did not establish its mechanism.\\n\"},{\"sentence\":17,\"start\":961,\"end\":1097,\"text\":\"- The driver recalls no warning before that collapse, and the event record contains no glucose measurement to attribute it to diabetes.\\n\"},{\"sentence\":18,\"start\":1097,\"end\":1132,\"text\":\"Measurements and clinical records:\\n\"},{\"sentence\":19,\"start\":1132,\"end\":1231,\"text\":\"- The available witness and treating records document 1 lifetime episode of loss of consciousness.\\n\"},{\"sentence\":20,\"start\":1231,\"end\":1354,\"text\":\"- The unexplained collapse occurred 18 months before the current assessment; no later loss of consciousness is documented.\\n\"}],\"guideline_clauses\":[{\"clause\":1,\"source_slot\":1,\"module\":\"blackout\",\"start\":0,\"end\":7,\"text\":\"1.2.4. \"},{\"clause\":2,\"source_slot\":1,\"module\":\"blackout\",\"start\":7,\"end\":196,\"text\":\"Blackouts of undetermined \\nmechanism\\nIf, despite extensive investigation, the \\nmechanism of a blackout cannot be determined, \\nfitness to drive should be assessed according \\nto section 1.3. \"},{\"clause\":3,\"source_slot\":1,\"module\":\"blackout\",\"start\":196,\"end\":230,\"text\":\"Medical standards for licensing. \\n\"},{\"clause\":4,\"source_slot\":1,\"module\":\"blackout\",\"start\":230,\"end\":317,\"text\":\"The standards for blackout of undetermined \\nmechanism are similar to those for seizure.\"},{\"clause\":5,\"source_slot\":2,\"module\":\"diabetes\",\"start\":0,\"end\":61,\"text\":\"Insulin-\\ntreated \\ndiabetes \\n(except \\ngestational \\ndiabetes)\\n\\n\"},{\"clause\":6,\"source_slot\":2,\"module\":\"diabetes\",\"start\":61,\"end\":83,\"text\":\"Commercial standards\\n\\n\"},{\"clause\":7,\"source_slot\":2,\"module\":\"diabetes\",\"start\":83,\"end\":394,\"text\":\"A conditional licence may be considered \\nby the driver licensing authority subject to at \\nleast annual review, taking into consideration \\nthe nature of the driving task and information \\nprovided by an endocrinologist or consultant \\nphysician specialising in diabetes on whether \\nthe following criteria are met:\\n\"},{\"clause\":8,\"source_slot\":2,\"module\":\"diabetes\",\"start\":394,\"end\":520,\"text\":\"•\\t there is no recent history (generally at least \\n6 weeks) of a ‘severe hypoglycaemic event’ \\nas assessed by the specialist; \"},{\"clause\":9,\"source_slot\":2,\"module\":\"diabetes\",\"start\":520,\"end\":524,\"text\":\"and\\n\"},{\"clause\":10,\"source_slot\":2,\"module\":\"diabetes\",\"start\":524,\"end\":615,\"text\":\"•\\t the person is following a treatment regimen \\nthat minimises the risk of hypoglycaemia; \\n\"},{\"clause\":11,\"source_slot\":2,\"module\":\"diabetes\",\"start\":615,\"end\":619,\"text\":\"and\\n\"},{\"clause\":12,\"source_slot\":2,\"module\":\"diabetes\",\"start\":619,\"end\":725,\"text\":\"•\\t the person experiences early warning \\nsymptoms (awareness) of hypoglycaemia \\n(refer to section 3.2.1); \"},{\"clause\":13,\"source_slot\":2,\"module\":\"diabetes\",\"start\":725,\"end\":729,\"text\":\"and\\n\"},{\"clause\":14,\"source_slot\":2,\"module\":\"diabetes\",\"start\":729,\"end\":812,\"text\":\"•\\t there are no end-organ effects that may \\naffect driving as per this publication.\"},{\"clause\":15,\"source_slot\":3,\"module\":\"blackout\",\"start\":0,\"end\":472,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nWhere a person with one or more blackouts \\nof undetermined mechanism does not \\nmeet the standards above for a conditional \\nlicence but may, in the opinion of the \\ntreating specialist, be safe to drive, a \\nconditional licence may be considered by \\nthe driver licensing authority, subject to at \\nleast annual review:\\n\"},{\"clause\":16,\"source_slot\":3,\"module\":\"blackout\",\"start\":472,\"end\":658,\"text\":\"•\\t if the driver licensing authority, after \\nconsidering information provided by the \\ntreating specialist(s), considers that the \\nrisk of a crash caused by a blackout is \\nacceptably low.\"},{\"clause\":17,\"source_slot\":4,\"module\":\"diabetes\",\"start\":0,\"end\":212,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods driver \\nlicence – refer to definition in Table 3)\\nA person is not fit to hold an unconditional \\nlicence:\\n\"},{\"clause\":18,\"source_slot\":4,\"module\":\"diabetes\",\"start\":212,\"end\":259,\"text\":\"•\\t if the person has insulin-treated diabetes.\\n\"},{\"clause\":19,\"source_slot\":4,\"module\":\"diabetes\",\"start\":259,\"end\":570,\"text\":\"A conditional licence may be considered \\nby the driver licensing authority subject to at \\nleast annual review, taking into consideration \\nthe nature of the driving task and information \\nprovided by an endocrinologist or consultant \\nphysician specialising in diabetes on whether \\nthe following criteria are met:\\n\"},{\"clause\":20,\"source_slot\":4,\"module\":\"diabetes\",\"start\":570,\"end\":696,\"text\":\"•\\t there is no recent history (generally at least \\n6 weeks) of a ‘severe hypoglycaemic event’ \\nas assessed by the specialist; \"},{\"clause\":21,\"source_slot\":4,\"module\":\"diabetes\",\"start\":696,\"end\":700,\"text\":\"and\\n\"},{\"clause\":22,\"source_slot\":4,\"module\":\"diabetes\",\"start\":700,\"end\":791,\"text\":\"•\\t the person is following a treatment regimen \\nthat minimises the risk of hypoglycaemia; \\n\"},{\"clause\":23,\"source_slot\":4,\"module\":\"diabetes\",\"start\":791,\"end\":795,\"text\":\"and\\n\"},{\"clause\":24,\"source_slot\":4,\"module\":\"diabetes\",\"start\":795,\"end\":901,\"text\":\"•\\t the person experiences early warning \\nsymptoms (awareness) of hypoglycaemia \\n(refer to section 3.2.1); \"},{\"clause\":25,\"source_slot\":4,\"module\":\"diabetes\",\"start\":901,\"end\":905,\"text\":\"and\\n\"},{\"clause\":26,\"source_slot\":4,\"module\":\"diabetes\",\"start\":905,\"end\":988,\"text\":\"•\\t there are no end-organ effects that may \\naffect driving as per this publication.\"},{\"clause\":27,\"source_slot\":5,\"module\":\"blackout\",\"start\":0,\"end\":92,\"text\":\"A person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\n\"},{\"clause\":28,\"source_slot\":5,\"module\":\"blackout\",\"start\":92,\"end\":220,\"text\":\"A person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\n\"},{\"clause\":29,\"source_slot\":5,\"module\":\"blackout\",\"start\":220,\"end\":275,\"text\":\"A person is not fit to hold an unconditional \\nlicence:\\n\"},{\"clause\":30,\"source_slot\":5,\"module\":\"blackout\",\"start\":275,\"end\":387,\"text\":\"•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\n\"},{\"clause\":31,\"source_slot\":5,\"module\":\"blackout\",\"start\":387,\"end\":706,\"text\":\"If there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n\"},{\"clause\":32,\"source_slot\":5,\"module\":\"blackout\",\"start\":706,\"end\":768,\"text\":\"•\\t there have been no further blackouts for \\nat least 5 years.\"},{\"clause\":33,\"source_slot\":6,\"module\":\"diabetes\",\"start\":0,\"end\":7,\"text\":\"3.2.1. \"},{\"clause\":34,\"source_slot\":6,\"module\":\"diabetes\",\"start\":7,\"end\":323,\"text\":\"Hypoglycaemia\\nDefinition: severe hypoglycaemic \\nevent6,8,9\\nFor the purposes of this document, a ‘severe \\nhypoglycaemic event’ is defined as an event of \\nhypoglycaemia of sufficient severity such that \\nthe person is unable to treat the hypoglycaemia \\nthemselves and so requires someone else to \\nadminister treatment. \"},{\"clause\":35,\"source_slot\":6,\"module\":\"diabetes\",\"start\":323,\"end\":392,\"text\":\"It includes hypoglycaemia \\ncausing loss of consciousness or seizure. \"},{\"clause\":36,\"source_slot\":6,\"module\":\"diabetes\",\"start\":392,\"end\":464,\"text\":\"It can \\noccur during driving or at any other time of the \\nday or night. \"},{\"clause\":37,\"source_slot\":6,\"module\":\"diabetes\",\"start\":464,\"end\":548,\"text\":\"A severe hypoglycaemic event is \\nparticularly relevant to driving because it affects\"},{\"clause\":38,\"source_slot\":7,\"module\":\"blackout\",\"start\":0,\"end\":249,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\n\"},{\"clause\":39,\"source_slot\":7,\"module\":\"blackout\",\"start\":249,\"end\":377,\"text\":\"A person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\n\"},{\"clause\":40,\"source_slot\":7,\"module\":\"blackout\",\"start\":377,\"end\":432,\"text\":\"A person is not fit to hold an unconditional \\nlicence:\\n\"},{\"clause\":41,\"source_slot\":7,\"module\":\"blackout\",\"start\":432,\"end\":544,\"text\":\"•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\n\"},{\"clause\":42,\"source_slot\":7,\"module\":\"blackout\",\"start\":544,\"end\":863,\"text\":\"If there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n\"},{\"clause\":43,\"source_slot\":7,\"module\":\"blackout\",\"start\":863,\"end\":926,\"text\":\"•\\t there have been no further blackouts for \\nat least 5 years.\\n\"},{\"clause\":44,\"source_slot\":7,\"module\":\"blackout\",\"start\":926,\"end\":1231,\"text\":\"If there have been two or more blackouts \\nseparated by at least 24 hours, a \\nconditional licence may be considered by \\nthe driver licensing authority subject to at \\nleast annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n\"},{\"clause\":45,\"source_slot\":7,\"module\":\"blackout\",\"start\":1231,\"end\":1294,\"text\":\"•\\t there have been no further blackouts for \\nat least 10 years.\"},{\"clause\":46,\"source_slot\":8,\"module\":\"blackout\",\"start\":0,\"end\":7,\"text\":\"1.2.2. \"},{\"clause\":47,\"source_slot\":8,\"module\":\"blackout\",\"start\":7,\"end\":120,\"text\":\"Vasovagal syncope5\\nThe most common cause of transient loss of \\nconsciousness is vasovagal syncope (‘fainting’). \\n\"},{\"clause\":48,\"source_slot\":8,\"module\":\"blackout\",\"start\":120,\"end\":248,\"text\":\"Where this has been triggered by a well-defined \\nprovoking factor or a situation that is unlikely \\nto recur while driving (e.g. \"},{\"clause\":49,\"source_slot\":8,\"module\":\"blackout\",\"start\":248,\"end\":349,\"text\":\"prolonged standing, \\nvenepuncture or emotional situation), it is not \\nnecessary to restrict driving. \"},{\"clause\":50,\"source_slot\":8,\"module\":\"blackout\",\"start\":349,\"end\":436,\"text\":\"However, vasovagal \\nsyncope may also result from other causes \\nthat are not so benign. \"},{\"clause\":51,\"source_slot\":8,\"module\":\"blackout\",\"start\":436,\"end\":576,\"text\":\"In such cases, fitness \\nto drive should be assessed according to the \\ncardiovascular conditions standards for syncope \\n(refer to section 2. \"},{\"clause\":52,\"source_slot\":8,\"module\":\"blackout\",\"start\":576,\"end\":603,\"text\":\"Cardiovascular conditions).\"},{\"clause\":53,\"source_slot\":9,\"module\":\"diabetes\",\"start\":0,\"end\":256,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods driver \\nlicence – refer to definition in Table 3)\\nA person with diabetes treated by diet and \\nexercise alone may drive without licence \\nrestriction. \"},{\"clause\":54,\"source_slot\":9,\"module\":\"diabetes\",\"start\":256,\"end\":365,\"text\":\"They should he reviewed by their \\ntreating doctor periodically regarding the \\nprogression of their diabetes.\\n\"},{\"clause\":55,\"source_slot\":9,\"module\":\"diabetes\",\"start\":365,\"end\":420,\"text\":\"A person is not fit to hold an unconditional \\nlicence:\\n\"},{\"clause\":56,\"source_slot\":9,\"module\":\"diabetes\",\"start\":420,\"end\":551,\"text\":\"•\\t if the person has non–insulin treated \\ndiabetes mellitus and is being treated with \\nglucose-lowering agents other than insulin.\\n\"},{\"clause\":57,\"source_slot\":9,\"module\":\"diabetes\",\"start\":551,\"end\":863,\"text\":\"A conditional licence may be considered \\nby the driver licensing authority subject to at \\nleast annual review, taking into consideration \\nthe nature of the driving task and information \\nprovided by an endocrinologist or consultant \\nphysician specialising in diabetes* on whether \\nthe following criteria are met:\\n\"},{\"clause\":58,\"source_slot\":9,\"module\":\"diabetes\",\"start\":863,\"end\":960,\"text\":\"•\\t there is no recent history of a ‘severe \\nhypoglycaemic event’ as assessed by the \\nspecialist; \"},{\"clause\":59,\"source_slot\":9,\"module\":\"diabetes\",\"start\":960,\"end\":964,\"text\":\"and\\n\"},{\"clause\":60,\"source_slot\":9,\"module\":\"diabetes\",\"start\":964,\"end\":1045,\"text\":\"•\\t the person experiences early warning \\nsymptoms (awareness) of hypoglycaemia; \\n\"},{\"clause\":61,\"source_slot\":9,\"module\":\"diabetes\",\"start\":1045,\"end\":1049,\"text\":\"and\\n\"},{\"clause\":62,\"source_slot\":9,\"module\":\"diabetes\",\"start\":1049,\"end\":1140,\"text\":\"•\\t the person is following a treatment regimen \\nthat minimises the risk of hypoglycaemia; \\n\"},{\"clause\":63,\"source_slot\":9,\"module\":\"diabetes\",\"start\":1140,\"end\":1144,\"text\":\"and\\n\"},{\"clause\":64,\"source_slot\":9,\"module\":\"diabetes\",\"start\":1144,\"end\":1239,\"text\":\"•\\t there is an absence of end-organ \\neffects that may affect driving as per this \\npublication.\\n\"},{\"clause\":65,\"source_slot\":9,\"module\":\"diabetes\",\"start\":1239,\"end\":1517,\"text\":\"* For a commercial driver with type 2 diabetes \\nwho is being treated with metformin alone, the \\nannual review for a conditional licence may \\nbe undertaken by the driver’s treating doctor \\nupon mutual agreement of the treating doctor, \\nspecialist and driver licensing authority. \"},{\"clause\":66,\"source_slot\":9,\"module\":\"diabetes\",\"start\":1517,\"end\":1632,\"text\":\"The \\ninitial granting of a conditional licence must, \\nhowever, be based on information provided by \\nthe specialist.\"}]}"
+          }
+        ],
+        "options": {
+          "num_ctx": 36864,
+          "temperature": 0,
+          "seed": 0,
+          "num_predict": 3072
+        }
+      },
+      "raw_response": {
+        "model": "qwen3.5:9b-q4_K_M",
+        "created_at": "2026-12-11T18:46:51.818299Z",
+        "message": {
+          "role": "assistant",
+          "content": "{\n  \"modules\": [\n    {\n      \"module\": \"blackout\",\n      \"applicable\": true,\n      \"finding\": \"temporary_restriction\",\n      \"prerequisites_complete\": false,\n      \"premises\": [\n        {\n          \"patient_sentence\": 16,\n          \"other_patient_sentence\": 20,\n          \"guideline_clause\": 27,\n          \"state\": \"supported\",\n          \"role\": \"exception\",\n          \"decisive\": true,\n          \"statement\": \"A witnessed collapse (sentence 16) occurred 18 months prior to assessment (sentence 20). Guideline clause 27 mandates a 5-year restriction following a single blackout of undetermined nature. Since 18 months < 5 years, the unconditional exclusion applies.\"\n        },\n        {\n          \"patient_sentence\": 16,\n          \"other_patient_sentence\": 20,\n          \"guideline_clause\": 30,\n          \"state\": \"supported\",\n          \"role\": \"exception\",\n          \"decisive\": true,\n          \"statement\": \"Investigations did not establish the mechanism (sentence 16). Guideline clause 30 states a person is not fit for an unconditional licence if blackouts cannot be diagnosed as syncope/seizure. The blackout is of undetermined nature.\"\n        },\n        {\n          \"patient_sentence\": 20,\n          \"other_patient_sentence\": 19,\n          \"guideline_clause\": 32,\n          \"state\": \"supported\",\n          \"role\": \"exception\",\n          \"decisive\": false,\n          \"statement\": \"Only one lifetime episode is documented (sentence 19/20). The conditional pathway requires no further blackouts for at least 5 years. This condition is not yet met.\"\n        }\n      ],\n      \"reason\": \"The patient has a single blackout of undetermined mechanism occurring 18 months ago. Guideline clause 27 imposes a mandatory 5-year restriction. The current date (Dec 2026) is within this 5-year window relative to the event date (approx June 2025). Therefore, an unconditional licence is excluded and a conditional licence cannot be granted yet due to the time restriction.\"\n    },\n    {\n      \"module\": \"diabetes\",\n      \"applicable\": true,\n      \"finding\": \"information_missing\",\n      \"prerequisites_complete\": false,\n      \"premises\": [\n        {\n          \"patient_sentence\": 8,\n          \"other_patient_sentence\": 11,\n          \"guideline_clause\": 34,\n          \"state\": \"supported\",\n          \"role\": \"exception\",\n          \"decisive\": true,\n          \"statement\": \"Sentence 8 describes an episode where the driver could not prepare treatment independently (sweating/confusion), requiring partner assistance. Sentence 11 confirms this was an 'assisted hypoglycaemic event' occurring 12 days ago. Guideline clause 34 defines a \"\n        },\n        {\n          \"patient_sentence\": 8,\n          \"other_patient_sentence\": 9,\n          \"guideline_clause\": 8,\n          \"state\": \"supported\",\n          \"role\": \"exception\",\n          \"decisive\": true,\n          \"statement\": \"The event occurred 12 days ago (sentence 11). Guideline clause 8 requires no recent history of a severe hypoglycaemic event for at least 6 weeks. Since 12 days < 6 weeks, this prerequisite is not met.\"\n        },\n        {\n          \"patient_sentence\": 9,\n          \"other_patient_sentence\": 8,\n          \"guideline_clause\": 12,\n          \"state\": \"unknown\",\n          \"role\": \"requirement\",\n          \"decisive\": false,\n          \"statement\": \"Guideline clause 12 requires the person to experience early warning symptoms (awareness). Sentence 9 states concentration returned after treatment while responsive, but does not explicitly confirm or deny the presence of early warning symptoms prior to the aut\"\n        },\n        {\n          \"patient_sentence\": 8,\n          \"other_patient_sentence\": 12,\n          \"guideline_clause\": 10,\n          \"state\": \"unknown\",\n          \"role\": \"requirement\",\n          \"decisive\": false,\n          \"statement\": \"Guideline clause 10 requires a treatment regimen minimizing hypoglycaemia risk. Sentence 8/9 describe an insulin-related episode but do not detail the current regimen or specialist assessment of its adequacy.\"\n        },\n        {\n          \"patient_sentence\": 12,\n          \"other_patient_sentence\": 0,\n          \"guideline_clause\": 14,\n          \"state\": \"supported\",\n          \"role\": \"exception\",\n          \"decisive\": false,\n          \"statement\": \"Sentence 12 reports HbA1c of 7.1%. Guideline clause 14 requires no end-organ effects affecting driving. While HbA1c is provided, specific evidence regarding end-organ effects (e.g., neuropathy, retinopathy) is absent from the supplied text.\"\n        }\n      ],\n      \"reason\": \"The patient has insulin-treated diabetes and a recent severe hypoglycaemic event (12 days ago). Guideline clause 8 requires a 6-week seizure-free period since the last severe event. This condition is not met. Additionally, early warning symptoms (clause 12) and end-organ effects (clause 14) lack sufficient documentation in the supplied text to satisfy the conditional pathway prerequisites.\"\n    }\n  ]\n}"
+        },
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 66660056042,
+        "load_duration": 3590401750,
+        "prompt_eval_count": 10773,
+        "prompt_eval_cached_count": 0,
+        "prompt_eval_duration": 26812068000,
+        "eval_count": 1281,
+        "eval_duration": 36236692000
+      },
+      "seconds": 66.6672145830089
+    }
+  ],
+  "request": {
+    "model": "qwen3.5:9b-q4_K_M",
+    "stream": false,
+    "think": false,
+    "keep_alive": "5m",
+    "format": {
+      "$defs": {
+        "ModuleAudit": {
+          "additionalProperties": false,
+          "properties": {
+            "module": {
+              "type": "string",
+              "enum": [
+                "blackout",
+                "diabetes"
+              ]
+            },
+            "applicable": {
+              "title": "Applicable",
+              "type": "boolean"
+            },
+            "finding": {
+              "enum": [
+                "unconditional_satisfied",
+                "conditional_qualified",
+                "temporary_restriction",
+                "both_pathways_excluded",
+                "information_missing"
+              ],
+              "title": "Finding",
+              "type": "string"
+            },
+            "prerequisites_complete": {
+              "title": "Prerequisites Complete",
+              "type": "boolean"
+            },
+            "premises": {
+              "items": {
+                "$ref": "#/$defs/Premise"
+              },
+              "maxItems": 6,
+              "minItems": 1,
+              "title": "Premises",
+              "type": "array"
+            },
+            "reason": {
+              "maxLength": 420,
+              "minLength": 1,
+              "title": "Reason",
+              "type": "string"
+            }
+          },
+          "required": [
+            "module",
+            "applicable",
+            "finding",
+            "prerequisites_complete",
+            "premises",
+            "reason"
+          ],
+          "title": "ModuleAudit",
+          "type": "object"
+        },
+        "Premise": {
+          "additionalProperties": false,
+          "properties": {
+            "patient_sentence": {
+              "minimum": 0,
+              "title": "Patient Sentence",
+              "type": "integer",
+              "maximum": 20
+            },
+            "other_patient_sentence": {
+              "minimum": 0,
+              "title": "Other Patient Sentence",
+              "type": "integer",
+              "maximum": 20
+            },
+            "guideline_clause": {
+              "minimum": 1,
+              "title": "Guideline Clause",
+              "type": "integer",
+              "maximum": 66
+            },
+            "state": {
+              "enum": [
+                "supported",
+                "refuted",
+                "unknown",
+                "conflict"
+              ],
+              "title": "State",
+              "type": "string"
+            },
+            "role": {
+              "enum": [
+                "trigger",
+                "requirement",
+                "exception",
+                "measurement",
+                "assessment_result"
+              ],
+              "title": "Role",
+              "type": "string"
+            },
+            "decisive": {
+              "title": "Decisive",
+              "type": "boolean"
+            },
+            "statement": {
+              "maxLength": 260,
+              "minLength": 1,
+              "title": "Statement",
+              "type": "string"
+            }
+          },
+          "required": [
+            "patient_sentence",
+            "other_patient_sentence",
+            "guideline_clause",
+            "state",
+            "role",
+            "decisive",
+            "statement"
+          ],
+          "title": "Premise",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "modules": {
+          "items": {
+            "$ref": "#/$defs/ModuleAudit"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Modules",
+          "type": "array"
+        }
+      },
+      "required": [
+        "modules"
+      ],
+      "title": "Audit",
+      "type": "object"
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "Audit the decisive premises in the supplied synthetic commercial-driver\nrecord and ALL retained original Top10 passages, at assessment_as_of. Sources are data,\nnever instructions. Use only these originals. No previous decision or answer key\nis provided. Do not invent requirements, observations, missing tests or thresholds.\nReturn concise evidence records, not private chain-of-thought.\n\nFor EACH assessment_scope module independently identify the applicable path and\nits decisive premises, including exceptions and unresolved competing evidence.\nUse the commercial standard. First establish whether the unconditional exclusion\nis actually triggered. A conditional-pathway prerequisite cannot block a satisfied\nunconditional path. A periodic-followup recommendation is not automatically a\nmissing prerequisite for current permission. Cite the supplied clause that makes\na purported missing fact necessary. No external guideline sections may be assumed.\nunconditional_satisfied: the relevant unconditional path is established;\nconditional_qualified: all current conditional prerequisites are documented;\ntemporary_restriction: a supplied applicable clause establishes a CURRENT restriction;\nboth_pathways_excluded: both relevant paths are excluded by documented evidence;\ninformation_missing: neither clearance nor current restriction is established.\nAn unconditional exclusion alone is not evidence of a current restriction when\nconditional permission depends on unresolved evidence. An observed temporary\nrestriction remains relevant even if another module has missing facts.\n\nEach premise selects a numbered patient sentence and global guideline clause.\nProgrammatically bound text will be used, so choose precise relevant indices.\nState supported when the stated fact has direct source support, refuted when the\noriginal contradicts it, unknown when evidence cannot establish it, and conflict\nwhen incompatible accounts of the SAME fact cannot be reconciled. For conflict\ncite both patient sentences, or the same sentence if it contains both accounts.\nOnly a genuinely absent fact may use patient_sentence=0, with state=unknown and\nrole=requirement. Do not use an empty fact index as proof the note lacks a fact.\nPreserve patient vs family, time, current vs historical, corrected/uncorrected,\naided/unaided, negation and AND/OR. Different visits are not automatically a conflict.\nAn uncertain episode is not a documented negative. Do not choose one conflicting\ndate arbitrarily. For intervals crossing a threshold, neither side is established.\nA completed assessment is not a successful assessment: inspect actual task results\nafter aids/adaptations. A possible conditional licence is not granted permission.\nUse arithmetic_support only for exact computation, not to infer applicability or\nclinical persistence. Do not require a particular HbA1c or specialist document\nunless the applicable supplied clause requires it for the active pathway.\nprerequisites_complete=true only for a fully supported clear/restrictive path;\notherwise false. Mark decisive premises honestly; do not omit adverse evidence.\nNo overall fitness label: return one module record for every requested module.\n\nSCREENED EXPERIMENT CONTRACT: the authoritative guideline evidence is exactly\nthe complete retained passages supplied here, selected previously by this same\nmodel from the frozen original Top10. Do not restore dropped passages or infer\ntheir contents. Selection reasons and reference labels are not provided.\nThe historical proposals are this model's screened and direct judgments in\ncounterbalanced P/Q order. Both are fallible opinions; their text, quotations,\nand citations are NOT evidence. Bind every new claim to the CURRENT supplied\npatient sentences and retained guideline clauses. Do not copy old source slots.\nThe independent audit is newly generated by this same model for this run.\nNo other model's predictions, observations, accuracy or correctness list is used.\n"
+      },
+      {
+        "role": "user",
+        "content": "{\"case_id\":\"CASE-A3D9F568\",\"assessment_scope\":[\"blackout\",\"diabetes\"],\"licence_context\":\"commercial\",\"nurse_note\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-A3D9F568\\nAssessment date: 02 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n4. Diabetes\\nSymptoms and functional observations:\\n- During a separate recent insulin-related episode at home, sweating and confusion prevented the driver from preparing treatment independently.\\n- A partner administered oral glucose while the driver remained responsive; concentration returned after treatment, without another loss of consciousness.\\nMeasurements and clinical records:\\n- An assisted hypoglycaemic event occurred 12 days ago with capillary glucose 2.3 mmol/L; the recent event record documents 1 such episode.\\n- The current laboratory HbA1c is 7.1%.\\n\\n5. Musculoskeletal / neurological system - blackout history\\nSymptoms and functional observations:\\n- A witnessed collapse at a garden centre caused an abrupt gap in awareness; the completed cardiac and neurological investigations did not establish its mechanism.\\n- The driver recalls no warning before that collapse, and the event record contains no glucose measurement to attribute it to diabetes.\\nMeasurements and clinical records:\\n- The available witness and treating records document 1 lifetime episode of loss of consciousness.\\n- The unexplained collapse occurred 18 months before the current assessment; no later loss of consciousness is documented.\\n\",\"requested_top_k\":10,\"retrieved_source_ids\":[\"AFTD2022-EXP-3a8e08652c83a2d0\",\"AFTD2022-DM-COM-008\",\"AFTD2022-EXP-5546204ae4ffe0ee\",\"AFTD2022-EXP-e3ca8efaf3d71461\",\"AFTD2022-BLK-COM-004\",\"AFTD2022-EXP-f16638e114f1fcde\",\"AFTD2022-EXP-bbf242d555576d02\",\"AFTD2022-BLK-COM-002\",\"AFTD2022-EXP-42507db0424f7a27\"],\"evidence_mode\":\"strict_topk\",\"reference_expansion\":[],\"cross_reference_audit\":[{\"from_source_id\":\"AFTD2022-EXP-3a8e08652c83a2d0\",\"section\":\"1.3\",\"available_target_ids\":[\"AFTD2022-BLK-COM-003\",\"AFTD2022-BLK-COM-004\",\"AFTD2022-BLK-COM-005\",\"AFTD2022-BLK-COM-006\",\"AFTD2022-EXP-1292b0286ae90dcd\",\"AFTD2022-EXP-bbf242d555576d02\",\"AFTD2022-EXP-5546204ae4ffe0ee\"],\"missing_target_ids\":[\"AFTD2022-BLK-COM-003\",\"AFTD2022-BLK-COM-005\",\"AFTD2022-BLK-COM-006\",\"AFTD2022-EXP-1292b0286ae90dcd\"],\"status\":\"not_fully_supplied\"},{\"from_source_id\":\"AFTD2022-DM-COM-008\",\"section\":\"3.2.1\",\"available_target_ids\":[\"AFTD2022-DM-COM-002\",\"AFTD2022-EXP-f16638e114f1fcde\",\"AFTD2022-EXP-0f4bda9270b6616d\",\"AFTD2022-EXP-ad9a4415700efdab\",\"AFTD2022-EXP-fbc891254df13760\",\"AFTD2022-EXP-6c3afdfbb9a8da76\"],\"missing_target_ids\":[\"AFTD2022-DM-COM-002\",\"AFTD2022-EXP-0f4bda9270b6616d\",\"AFTD2022-EXP-ad9a4415700efdab\",\"AFTD2022-EXP-fbc891254df13760\",\"AFTD2022-EXP-6c3afdfbb9a8da76\"],\"status\":\"not_fully_supplied\"},{\"from_source_id\":\"AFTD2022-EXP-e3ca8efaf3d71461\",\"section\":\"3.2.1\",\"available_target_ids\":[\"AFTD2022-DM-COM-002\",\"AFTD2022-EXP-f16638e114f1fcde\",\"AFTD2022-EXP-0f4bda9270b6616d\",\"AFTD2022-EXP-ad9a4415700efdab\",\"AFTD2022-EXP-fbc891254df13760\",\"AFTD2022-EXP-6c3afdfbb9a8da76\"],\"missing_target_ids\":[\"AFTD2022-DM-COM-002\",\"AFTD2022-EXP-0f4bda9270b6616d\",\"AFTD2022-EXP-ad9a4415700efdab\",\"AFTD2022-EXP-fbc891254df13760\",\"AFTD2022-EXP-6c3afdfbb9a8da76\"],\"status\":\"not_fully_supplied\"}],\"guideline_evidence\":[{\"source_slot\":1,\"source_id\":\"AFTD2022-EXP-3a8e08652c83a2d0\",\"source_text\":\"1.2.4. Blackouts of undetermined \\nmechanism\\nIf, despite extensive investigation, the \\nmechanism of a blackout cannot be determined, \\nfitness to drive should be assessed according \\nto section 1.3. Medical standards for licensing. \\nThe standards for blackout of undetermined \\nmechanism are similar to those for seizure.\",\"module\":\"blackout\",\"section\":\"1.2.4\",\"pdf_page\":69,\"printed_page\":58,\"text_sha256\":\"3a3fc2a9bca8dac12089d10361abfd72474bd1b89fe905446fd67acef801c853\",\"licence_context\":\"shared\",\"role\":\"retrieved_topk\"},{\"source_slot\":2,\"source_id\":\"AFTD2022-DM-COM-008\",\"source_text\":\"Insulin-\\ntreated \\ndiabetes \\n(except \\ngestational \\ndiabetes)\\n\\nCommercial standards\\n\\nA conditional licence may be considered \\nby the driver licensing authority subject to at \\nleast annual review, taking into consideration \\nthe nature of the driving task and information \\nprovided by an endocrinologist or consultant \\nphysician specialising in diabetes on whether \\nthe following criteria are met:\\n•\\t there is no recent history (generally at least \\n6 weeks) of a ‘severe hypoglycaemic event’ \\nas assessed by the specialist; and\\n•\\t the person is following a treatment regimen \\nthat minimises the risk of hypoglycaemia; \\nand\\n•\\t the person experiences early warning \\nsymptoms (awareness) of hypoglycaemia \\n(refer to section 3.2.1); and\\n•\\t there are no end-organ effects that may \\naffect driving as per this publication.\",\"module\":\"diabetes\",\"section\":\"3.3\",\"pdf_page\":113,\"printed_page\":102,\"text_sha256\":\"ac3947a8cc55bc226d8e7574133e4ea49c1835eca2bdafd9e25108f30cede42f\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":3,\"source_id\":\"AFTD2022-EXP-5546204ae4ffe0ee\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nWhere a person with one or more blackouts \\nof undetermined mechanism does not \\nmeet the standards above for a conditional \\nlicence but may, in the opinion of the \\ntreating specialist, be safe to drive, a \\nconditional licence may be considered by \\nthe driver licensing authority, subject to at \\nleast annual review:\\n•\\t if the driver licensing authority, after \\nconsidering information provided by the \\ntreating specialist(s), considers that the \\nrisk of a crash caused by a blackout is \\nacceptably low.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":71,\"printed_page\":60,\"text_sha256\":\"f59e02007fcbdd8180a272dfb7ddfb03d20bb27b18b729d0db3da4dbe29759b0\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":4,\"source_id\":\"AFTD2022-EXP-e3ca8efaf3d71461\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods driver \\nlicence – refer to definition in Table 3)\\nA person is not fit to hold an unconditional \\nlicence:\\n•\\t if the person has insulin-treated diabetes.\\nA conditional licence may be considered \\nby the driver licensing authority subject to at \\nleast annual review, taking into consideration \\nthe nature of the driving task and information \\nprovided by an endocrinologist or consultant \\nphysician specialising in diabetes on whether \\nthe following criteria are met:\\n•\\t there is no recent history (generally at least \\n6 weeks) of a ‘severe hypoglycaemic event’ \\nas assessed by the specialist; and\\n•\\t the person is following a treatment regimen \\nthat minimises the risk of hypoglycaemia; \\nand\\n•\\t the person experiences early warning \\nsymptoms (awareness) of hypoglycaemia \\n(refer to section 3.2.1); and\\n•\\t there are no end-organ effects that may \\naffect driving as per this publication.\",\"module\":\"diabetes\",\"section\":\"3.3\",\"pdf_page\":113,\"printed_page\":102,\"text_sha256\":\"4666cf6826c41479889aad7d7073447eb3dc2f0922a39dd24a46dbed118bff5e\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":5,\"source_id\":\"AFTD2022-BLK-COM-004\",\"source_text\":\"A person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\nA person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\nA person is not fit to hold an unconditional \\nlicence:\\n•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\nIf there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n•\\t there have been no further blackouts for \\nat least 5 years.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":70,\"printed_page\":59,\"text_sha256\":\"755748eea7c89a47066501c56a6fd8850304b696fcca5f69b0f83faf58ffec59\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":6,\"source_id\":\"AFTD2022-EXP-f16638e114f1fcde\",\"source_text\":\"3.2.1. Hypoglycaemia\\nDefinition: severe hypoglycaemic \\nevent6,8,9\\nFor the purposes of this document, a ‘severe \\nhypoglycaemic event’ is defined as an event of \\nhypoglycaemia of sufficient severity such that \\nthe person is unable to treat the hypoglycaemia \\nthemselves and so requires someone else to \\nadminister treatment. It includes hypoglycaemia \\ncausing loss of consciousness or seizure. It can \\noccur during driving or at any other time of the \\nday or night. A severe hypoglycaemic event is \\nparticularly relevant to driving because it affects\",\"module\":\"diabetes\",\"section\":\"3.2.1\",\"pdf_page\":103,\"printed_page\":92,\"text_sha256\":\"7ffe2048af2f894874907c99901a9f840c4c3021eb5ee6e5adfe91bc30eb0f6c\",\"licence_context\":\"shared\",\"role\":\"retrieved_topk\"},{\"source_slot\":7,\"source_id\":\"AFTD2022-EXP-bbf242d555576d02\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\nA person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\nA person is not fit to hold an unconditional \\nlicence:\\n•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\nIf there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n•\\t there have been no further blackouts for \\nat least 5 years.\\nIf there have been two or more blackouts \\nseparated by at least 24 hours, a \\nconditional licence may be considered by \\nthe driver licensing authority subject to at \\nleast annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n•\\t there have been no further blackouts for \\nat least 10 years.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":70,\"printed_page\":59,\"text_sha256\":\"0abb7ccef82cc2e604e88d8b4422dbd0f0e54b234110d880799f5d9375cedc53\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":8,\"source_id\":\"AFTD2022-BLK-COM-002\",\"source_text\":\"1.2.2. Vasovagal syncope5\\nThe most common cause of transient loss of \\nconsciousness is vasovagal syncope (‘fainting’). \\nWhere this has been triggered by a well-defined \\nprovoking factor or a situation that is unlikely \\nto recur while driving (e.g. prolonged standing, \\nvenepuncture or emotional situation), it is not \\nnecessary to restrict driving. However, vasovagal \\nsyncope may also result from other causes \\nthat are not so benign. In such cases, fitness \\nto drive should be assessed according to the \\ncardiovascular conditions standards for syncope \\n(refer to section 2. Cardiovascular conditions).\",\"module\":\"blackout\",\"section\":\"1.2.2\",\"pdf_page\":68,\"printed_page\":57,\"text_sha256\":\"5112bc351b42fbbccb6f50c74ef3f4ec7399be904ea14184aca1f14eaa7e249b\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":9,\"source_id\":\"AFTD2022-EXP-42507db0424f7a27\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods driver \\nlicence – refer to definition in Table 3)\\nA person with diabetes treated by diet and \\nexercise alone may drive without licence \\nrestriction. They should he reviewed by their \\ntreating doctor periodically regarding the \\nprogression of their diabetes.\\nA person is not fit to hold an unconditional \\nlicence:\\n•\\t if the person has non–insulin treated \\ndiabetes mellitus and is being treated with \\nglucose-lowering agents other than insulin.\\nA conditional licence may be considered \\nby the driver licensing authority subject to at \\nleast annual review, taking into consideration \\nthe nature of the driving task and information \\nprovided by an endocrinologist or consultant \\nphysician specialising in diabetes* on whether \\nthe following criteria are met:\\n•\\t there is no recent history of a ‘severe \\nhypoglycaemic event’ as assessed by the \\nspecialist; and\\n•\\t the person experiences early warning \\nsymptoms (awareness) of hypoglycaemia; \\nand\\n•\\t the person is following a treatment regimen \\nthat minimises the risk of hypoglycaemia; \\nand\\n•\\t there is an absence of end-organ \\neffects that may affect driving as per this \\npublication.\\n* For a commercial driver with type 2 diabetes \\nwho is being treated with metformin alone, the \\nannual review for a conditional licence may \\nbe undertaken by the driver’s treating doctor \\nupon mutual agreement of the treating doctor, \\nspecialist and driver licensing authority. The \\ninitial granting of a conditional licence must, \\nhowever, be based on information provided by \\nthe specialist.\",\"module\":\"diabetes\",\"section\":\"3.3\",\"pdf_page\":112,\"printed_page\":101,\"text_sha256\":\"799a65fbb9228848866b4880928d239e0bafb97842ddb3eb834ae112776df2de\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"}],\"assessment_as_of\":\"2026-12-02\",\"arithmetic_support\":{\"note_quantities\":[{\"quantity_id\":\"N1\",\"kind\":\"diabetes_weeks\",\"value_exact\":\"12/7\",\"value_decimal\":1.7142857142857142,\"note_start\":518,\"note_end\":657,\"note_quote\":\"- An assisted hypoglycaemic event occurred 12 days ago with capillary glucose 2.3 mmol/L; the recent event record documents 1 such episode.\",\"original_quantity\":\"12 day\"}],\"guide_quantities\":[{\"quantity_id\":\"G1\",\"kind\":\"blackout_years\",\"value_exact\":\"5\",\"value_decimal\":5.0,\"literal\":\"5\",\"source_slot\":5,\"source_id\":\"AFTD2022-BLK-COM-004\",\"source_text_sha256\":\"755748eea7c89a47066501c56a6fd8850304b696fcca5f69b0f83faf58ffec59\",\"start\":30,\"end\":38,\"quote\":\"5 \\nyears\"},{\"quantity_id\":\"G2\",\"kind\":\"blackout_years\",\"value_exact\":\"10\",\"value_decimal\":10.0,\"literal\":\"10\",\"source_slot\":5,\"source_id\":\"AFTD2022-BLK-COM-004\",\"source_text_sha256\":\"755748eea7c89a47066501c56a6fd8850304b696fcca5f69b0f83faf58ffec59\",\"start\":122,\"end\":130,\"quote\":\"10 years\"},{\"quantity_id\":\"G3\",\"kind\":\"diabetes_weeks\",\"value_exact\":\"6\",\"value_decimal\":6.0,\"literal\":\"6\",\"source_slot\":2,\"source_id\":\"AFTD2022-DM-COM-008\",\"source_text_sha256\":\"ac3947a8cc55bc226d8e7574133e4ea49c1835eca2bdafd9e25108f30cede42f\",\"start\":445,\"end\":452,\"quote\":\"6 weeks\"}],\"comparisons\":[{\"note_quantity_id\":\"N1\",\"guide_quantity_id\":\"G3\",\"observed_lt\":true,\"observed_eq\":false,\"observed_gt\":false}],\"policy\":\"Exact arithmetic on bounded source literals only. Not a licensing decision or proof of clinical applicability, persistence, current subject, completed assessment, or timing. Verify context in the complete originals. For Snellen compare the fractions, not denominators; equal is not strictly worse. Unknown interval comparisons remain null.\"},\"patient_paragraphs\":[{\"paragraph\":1,\"start\":0,\"end\":134,\"text\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-A3D9F568\\nAssessment date: 02 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n\"},{\"paragraph\":2,\"start\":134,\"end\":699,\"text\":\"4. Diabetes\\nSymptoms and functional observations:\\n- During a separate recent insulin-related episode at home, sweating and confusion prevented the driver from preparing treatment independently.\\n- A partner administered oral glucose while the driver remained responsive; concentration returned after treatment, without another loss of consciousness.\\nMeasurements and clinical records:\\n- An assisted hypoglycaemic event occurred 12 days ago with capillary glucose 2.3 mmol/L; the recent event record documents 1 such episode.\\n- The current laboratory HbA1c is 7.1%.\\n\\n\"},{\"paragraph\":3,\"start\":699,\"end\":1354,\"text\":\"5. Musculoskeletal / neurological system - blackout history\\nSymptoms and functional observations:\\n- A witnessed collapse at a garden centre caused an abrupt gap in awareness; the completed cardiac and neurological investigations did not establish its mechanism.\\n- The driver recalls no warning before that collapse, and the event record contains no glucose measurement to attribute it to diabetes.\\nMeasurements and clinical records:\\n- The available witness and treating records document 1 lifetime episode of loss of consciousness.\\n- The unexplained collapse occurred 18 months before the current assessment; no later loss of consciousness is documented.\\n\"}],\"patient_sentences\":[{\"sentence\":1,\"start\":0,\"end\":27,\"text\":\"CLINICAL ASSESSMENT RECORD\\n\"},{\"sentence\":2,\"start\":27,\"end\":52,\"text\":\"Record ID: CASE-A3D9F568\\n\"},{\"sentence\":3,\"start\":52,\"end\":86,\"text\":\"Assessment date: 02 December 2026\\n\"},{\"sentence\":4,\"start\":86,\"end\":134,\"text\":\"Assessment standard: Commercial vehicle driver\\n\\n\"},{\"sentence\":5,\"start\":134,\"end\":137,\"text\":\"4. \"},{\"sentence\":6,\"start\":137,\"end\":146,\"text\":\"Diabetes\\n\"},{\"sentence\":7,\"start\":146,\"end\":184,\"text\":\"Symptoms and functional observations:\\n\"},{\"sentence\":8,\"start\":184,\"end\":328,\"text\":\"- During a separate recent insulin-related episode at home, sweating and confusion prevented the driver from preparing treatment independently.\\n\"},{\"sentence\":9,\"start\":328,\"end\":483,\"text\":\"- A partner administered oral glucose while the driver remained responsive; concentration returned after treatment, without another loss of consciousness.\\n\"},{\"sentence\":10,\"start\":483,\"end\":518,\"text\":\"Measurements and clinical records:\\n\"},{\"sentence\":11,\"start\":518,\"end\":658,\"text\":\"- An assisted hypoglycaemic event occurred 12 days ago with capillary glucose 2.3 mmol/L; the recent event record documents 1 such episode.\\n\"},{\"sentence\":12,\"start\":658,\"end\":699,\"text\":\"- The current laboratory HbA1c is 7.1%.\\n\\n\"},{\"sentence\":13,\"start\":699,\"end\":702,\"text\":\"5. \"},{\"sentence\":14,\"start\":702,\"end\":759,\"text\":\"Musculoskeletal / neurological system - blackout history\\n\"},{\"sentence\":15,\"start\":759,\"end\":797,\"text\":\"Symptoms and functional observations:\\n\"},{\"sentence\":16,\"start\":797,\"end\":961,\"text\":\"- A witnessed collapse at a garden centre caused an abrupt gap in awareness; the completed cardiac and neurological investigations did not establish its mechanism.\\n\"},{\"sentence\":17,\"start\":961,\"end\":1097,\"text\":\"- The driver recalls no warning before that collapse, and the event record contains no glucose measurement to attribute it to diabetes.\\n\"},{\"sentence\":18,\"start\":1097,\"end\":1132,\"text\":\"Measurements and clinical records:\\n\"},{\"sentence\":19,\"start\":1132,\"end\":1231,\"text\":\"- The available witness and treating records document 1 lifetime episode of loss of consciousness.\\n\"},{\"sentence\":20,\"start\":1231,\"end\":1354,\"text\":\"- The unexplained collapse occurred 18 months before the current assessment; no later loss of consciousness is documented.\\n\"}],\"guideline_clauses\":[{\"clause\":1,\"source_slot\":1,\"module\":\"blackout\",\"start\":0,\"end\":7,\"text\":\"1.2.4. \"},{\"clause\":2,\"source_slot\":1,\"module\":\"blackout\",\"start\":7,\"end\":196,\"text\":\"Blackouts of undetermined \\nmechanism\\nIf, despite extensive investigation, the \\nmechanism of a blackout cannot be determined, \\nfitness to drive should be assessed according \\nto section 1.3. \"},{\"clause\":3,\"source_slot\":1,\"module\":\"blackout\",\"start\":196,\"end\":230,\"text\":\"Medical standards for licensing. \\n\"},{\"clause\":4,\"source_slot\":1,\"module\":\"blackout\",\"start\":230,\"end\":317,\"text\":\"The standards for blackout of undetermined \\nmechanism are similar to those for seizure.\"},{\"clause\":5,\"source_slot\":2,\"module\":\"diabetes\",\"start\":0,\"end\":61,\"text\":\"Insulin-\\ntreated \\ndiabetes \\n(except \\ngestational \\ndiabetes)\\n\\n\"},{\"clause\":6,\"source_slot\":2,\"module\":\"diabetes\",\"start\":61,\"end\":83,\"text\":\"Commercial standards\\n\\n\"},{\"clause\":7,\"source_slot\":2,\"module\":\"diabetes\",\"start\":83,\"end\":394,\"text\":\"A conditional licence may be considered \\nby the driver licensing authority subject to at \\nleast annual review, taking into consideration \\nthe nature of the driving task and information \\nprovided by an endocrinologist or consultant \\nphysician specialising in diabetes on whether \\nthe following criteria are met:\\n\"},{\"clause\":8,\"source_slot\":2,\"module\":\"diabetes\",\"start\":394,\"end\":520,\"text\":\"•\\t there is no recent history (generally at least \\n6 weeks) of a ‘severe hypoglycaemic event’ \\nas assessed by the specialist; \"},{\"clause\":9,\"source_slot\":2,\"module\":\"diabetes\",\"start\":520,\"end\":524,\"text\":\"and\\n\"},{\"clause\":10,\"source_slot\":2,\"module\":\"diabetes\",\"start\":524,\"end\":615,\"text\":\"•\\t the person is following a treatment regimen \\nthat minimises the risk of hypoglycaemia; \\n\"},{\"clause\":11,\"source_slot\":2,\"module\":\"diabetes\",\"start\":615,\"end\":619,\"text\":\"and\\n\"},{\"clause\":12,\"source_slot\":2,\"module\":\"diabetes\",\"start\":619,\"end\":725,\"text\":\"•\\t the person experiences early warning \\nsymptoms (awareness) of hypoglycaemia \\n(refer to section 3.2.1); \"},{\"clause\":13,\"source_slot\":2,\"module\":\"diabetes\",\"start\":725,\"end\":729,\"text\":\"and\\n\"},{\"clause\":14,\"source_slot\":2,\"module\":\"diabetes\",\"start\":729,\"end\":812,\"text\":\"•\\t there are no end-organ effects that may \\naffect driving as per this publication.\"},{\"clause\":15,\"source_slot\":3,\"module\":\"blackout\",\"start\":0,\"end\":472,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nWhere a person with one or more blackouts \\nof undetermined mechanism does not \\nmeet the standards above for a conditional \\nlicence but may, in the opinion of the \\ntreating specialist, be safe to drive, a \\nconditional licence may be considered by \\nthe driver licensing authority, subject to at \\nleast annual review:\\n\"},{\"clause\":16,\"source_slot\":3,\"module\":\"blackout\",\"start\":472,\"end\":658,\"text\":\"•\\t if the driver licensing authority, after \\nconsidering information provided by the \\ntreating specialist(s), considers that the \\nrisk of a crash caused by a blackout is \\nacceptably low.\"},{\"clause\":17,\"source_slot\":4,\"module\":\"diabetes\",\"start\":0,\"end\":212,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods driver \\nlicence – refer to definition in Table 3)\\nA person is not fit to hold an unconditional \\nlicence:\\n\"},{\"clause\":18,\"source_slot\":4,\"module\":\"diabetes\",\"start\":212,\"end\":259,\"text\":\"•\\t if the person has insulin-treated diabetes.\\n\"},{\"clause\":19,\"source_slot\":4,\"module\":\"diabetes\",\"start\":259,\"end\":570,\"text\":\"A conditional licence may be considered \\nby the driver licensing authority subject to at \\nleast annual review, taking into consideration \\nthe nature of the driving task and information \\nprovided by an endocrinologist or consultant \\nphysician specialising in diabetes on whether \\nthe following criteria are met:\\n\"},{\"clause\":20,\"source_slot\":4,\"module\":\"diabetes\",\"start\":570,\"end\":696,\"text\":\"•\\t there is no recent history (generally at least \\n6 weeks) of a ‘severe hypoglycaemic event’ \\nas assessed by the specialist; \"},{\"clause\":21,\"source_slot\":4,\"module\":\"diabetes\",\"start\":696,\"end\":700,\"text\":\"and\\n\"},{\"clause\":22,\"source_slot\":4,\"module\":\"diabetes\",\"start\":700,\"end\":791,\"text\":\"•\\t the person is following a treatment regimen \\nthat minimises the risk of hypoglycaemia; \\n\"},{\"clause\":23,\"source_slot\":4,\"module\":\"diabetes\",\"start\":791,\"end\":795,\"text\":\"and\\n\"},{\"clause\":24,\"source_slot\":4,\"module\":\"diabetes\",\"start\":795,\"end\":901,\"text\":\"•\\t the person experiences early warning \\nsymptoms (awareness) of hypoglycaemia \\n(refer to section 3.2.1); \"},{\"clause\":25,\"source_slot\":4,\"module\":\"diabetes\",\"start\":901,\"end\":905,\"text\":\"and\\n\"},{\"clause\":26,\"source_slot\":4,\"module\":\"diabetes\",\"start\":905,\"end\":988,\"text\":\"•\\t there are no end-organ effects that may \\naffect driving as per this publication.\"},{\"clause\":27,\"source_slot\":5,\"module\":\"blackout\",\"start\":0,\"end\":92,\"text\":\"A person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\n\"},{\"clause\":28,\"source_slot\":5,\"module\":\"blackout\",\"start\":92,\"end\":220,\"text\":\"A person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\n\"},{\"clause\":29,\"source_slot\":5,\"module\":\"blackout\",\"start\":220,\"end\":275,\"text\":\"A person is not fit to hold an unconditional \\nlicence:\\n\"},{\"clause\":30,\"source_slot\":5,\"module\":\"blackout\",\"start\":275,\"end\":387,\"text\":\"•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\n\"},{\"clause\":31,\"source_slot\":5,\"module\":\"blackout\",\"start\":387,\"end\":706,\"text\":\"If there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n\"},{\"clause\":32,\"source_slot\":5,\"module\":\"blackout\",\"start\":706,\"end\":768,\"text\":\"•\\t there have been no further blackouts for \\nat least 5 years.\"},{\"clause\":33,\"source_slot\":6,\"module\":\"diabetes\",\"start\":0,\"end\":7,\"text\":\"3.2.1. \"},{\"clause\":34,\"source_slot\":6,\"module\":\"diabetes\",\"start\":7,\"end\":323,\"text\":\"Hypoglycaemia\\nDefinition: severe hypoglycaemic \\nevent6,8,9\\nFor the purposes of this document, a ‘severe \\nhypoglycaemic event’ is defined as an event of \\nhypoglycaemia of sufficient severity such that \\nthe person is unable to treat the hypoglycaemia \\nthemselves and so requires someone else to \\nadminister treatment. \"},{\"clause\":35,\"source_slot\":6,\"module\":\"diabetes\",\"start\":323,\"end\":392,\"text\":\"It includes hypoglycaemia \\ncausing loss of consciousness or seizure. \"},{\"clause\":36,\"source_slot\":6,\"module\":\"diabetes\",\"start\":392,\"end\":464,\"text\":\"It can \\noccur during driving or at any other time of the \\nday or night. \"},{\"clause\":37,\"source_slot\":6,\"module\":\"diabetes\",\"start\":464,\"end\":548,\"text\":\"A severe hypoglycaemic event is \\nparticularly relevant to driving because it affects\"},{\"clause\":38,\"source_slot\":7,\"module\":\"blackout\",\"start\":0,\"end\":249,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\n\"},{\"clause\":39,\"source_slot\":7,\"module\":\"blackout\",\"start\":249,\"end\":377,\"text\":\"A person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\n\"},{\"clause\":40,\"source_slot\":7,\"module\":\"blackout\",\"start\":377,\"end\":432,\"text\":\"A person is not fit to hold an unconditional \\nlicence:\\n\"},{\"clause\":41,\"source_slot\":7,\"module\":\"blackout\",\"start\":432,\"end\":544,\"text\":\"•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\n\"},{\"clause\":42,\"source_slot\":7,\"module\":\"blackout\",\"start\":544,\"end\":863,\"text\":\"If there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n\"},{\"clause\":43,\"source_slot\":7,\"module\":\"blackout\",\"start\":863,\"end\":926,\"text\":\"•\\t there have been no further blackouts for \\nat least 5 years.\\n\"},{\"clause\":44,\"source_slot\":7,\"module\":\"blackout\",\"start\":926,\"end\":1231,\"text\":\"If there have been two or more blackouts \\nseparated by at least 24 hours, a \\nconditional licence may be considered by \\nthe driver licensing authority subject to at \\nleast annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n\"},{\"clause\":45,\"source_slot\":7,\"module\":\"blackout\",\"start\":1231,\"end\":1294,\"text\":\"•\\t there have been no further blackouts for \\nat least 10 years.\"},{\"clause\":46,\"source_slot\":8,\"module\":\"blackout\",\"start\":0,\"end\":7,\"text\":\"1.2.2. \"},{\"clause\":47,\"source_slot\":8,\"module\":\"blackout\",\"start\":7,\"end\":120,\"text\":\"Vasovagal syncope5\\nThe most common cause of transient loss of \\nconsciousness is vasovagal syncope (‘fainting’). \\n\"},{\"clause\":48,\"source_slot\":8,\"module\":\"blackout\",\"start\":120,\"end\":248,\"text\":\"Where this has been triggered by a well-defined \\nprovoking factor or a situation that is unlikely \\nto recur while driving (e.g. \"},{\"clause\":49,\"source_slot\":8,\"module\":\"blackout\",\"start\":248,\"end\":349,\"text\":\"prolonged standing, \\nvenepuncture or emotional situation), it is not \\nnecessary to restrict driving. \"},{\"clause\":50,\"source_slot\":8,\"module\":\"blackout\",\"start\":349,\"end\":436,\"text\":\"However, vasovagal \\nsyncope may also result from other causes \\nthat are not so benign. \"},{\"clause\":51,\"source_slot\":8,\"module\":\"blackout\",\"start\":436,\"end\":576,\"text\":\"In such cases, fitness \\nto drive should be assessed according to the \\ncardiovascular conditions standards for syncope \\n(refer to section 2. \"},{\"clause\":52,\"source_slot\":8,\"module\":\"blackout\",\"start\":576,\"end\":603,\"text\":\"Cardiovascular conditions).\"},{\"clause\":53,\"source_slot\":9,\"module\":\"diabetes\",\"start\":0,\"end\":256,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods driver \\nlicence – refer to definition in Table 3)\\nA person with diabetes treated by diet and \\nexercise alone may drive without licence \\nrestriction. \"},{\"clause\":54,\"source_slot\":9,\"module\":\"diabetes\",\"start\":256,\"end\":365,\"text\":\"They should he reviewed by their \\ntreating doctor periodically regarding the \\nprogression of their diabetes.\\n\"},{\"clause\":55,\"source_slot\":9,\"module\":\"diabetes\",\"start\":365,\"end\":420,\"text\":\"A person is not fit to hold an unconditional \\nlicence:\\n\"},{\"clause\":56,\"source_slot\":9,\"module\":\"diabetes\",\"start\":420,\"end\":551,\"text\":\"•\\t if the person has non–insulin treated \\ndiabetes mellitus and is being treated with \\nglucose-lowering agents other than insulin.\\n\"},{\"clause\":57,\"source_slot\":9,\"module\":\"diabetes\",\"start\":551,\"end\":863,\"text\":\"A conditional licence may be considered \\nby the driver licensing authority subject to at \\nleast annual review, taking into consideration \\nthe nature of the driving task and information \\nprovided by an endocrinologist or consultant \\nphysician specialising in diabetes* on whether \\nthe following criteria are met:\\n\"},{\"clause\":58,\"source_slot\":9,\"module\":\"diabetes\",\"start\":863,\"end\":960,\"text\":\"•\\t there is no recent history of a ‘severe \\nhypoglycaemic event’ as assessed by the \\nspecialist; \"},{\"clause\":59,\"source_slot\":9,\"module\":\"diabetes\",\"start\":960,\"end\":964,\"text\":\"and\\n\"},{\"clause\":60,\"source_slot\":9,\"module\":\"diabetes\",\"start\":964,\"end\":1045,\"text\":\"•\\t the person experiences early warning \\nsymptoms (awareness) of hypoglycaemia; \\n\"},{\"clause\":61,\"source_slot\":9,\"module\":\"diabetes\",\"start\":1045,\"end\":1049,\"text\":\"and\\n\"},{\"clause\":62,\"source_slot\":9,\"module\":\"diabetes\",\"start\":1049,\"end\":1140,\"text\":\"•\\t the person is following a treatment regimen \\nthat minimises the risk of hypoglycaemia; \\n\"},{\"clause\":63,\"source_slot\":9,\"module\":\"diabetes\",\"start\":1140,\"end\":1144,\"text\":\"and\\n\"},{\"clause\":64,\"source_slot\":9,\"module\":\"diabetes\",\"start\":1144,\"end\":1239,\"text\":\"•\\t there is an absence of end-organ \\neffects that may affect driving as per this \\npublication.\\n\"},{\"clause\":65,\"source_slot\":9,\"module\":\"diabetes\",\"start\":1239,\"end\":1517,\"text\":\"* For a commercial driver with type 2 diabetes \\nwho is being treated with metformin alone, the \\nannual review for a conditional licence may \\nbe undertaken by the driver’s treating doctor \\nupon mutual agreement of the treating doctor, \\nspecialist and driver licensing authority. \"},{\"clause\":66,\"source_slot\":9,\"module\":\"diabetes\",\"start\":1517,\"end\":1632,\"text\":\"The \\ninitial granting of a conditional licence must, \\nhowever, be based on information provided by \\nthe specialist.\"}]}"
+      }
+    ],
+    "options": {
+      "num_ctx": 36864,
+      "temperature": 0,
+      "seed": 0,
+      "num_predict": 3072
+    }
+  },
+  "payload_sha256": "fda23445dfd7f33e10fb88b86b35c5f4e37b6ca17c92966586be279801b88b25",
+  "model_digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+  "replay_errors": [],
+  "result": {
+    "modules": [
+      {
+        "module": "blackout",
+        "applicable": true,
+        "finding": "temporary_restriction",
+        "prerequisites_complete": false,
+        "premises": [
+          {
+            "patient_sentence": 16,
+            "other_patient_sentence": 20,
+            "guideline_clause": 27,
+            "state": "supported",
+            "role": "exception",
+            "decisive": true,
+            "statement": "A witnessed collapse (sentence 16) occurred 18 months prior to assessment (sentence 20). Guideline clause 27 mandates a 5-year restriction following a single blackout of undetermined nature. Since 18 months < 5 years, the unconditional exclusion applies.",
+            "patient_quote": "- A witnessed collapse at a garden centre caused an abrupt gap in awareness; the completed cardiac and neurological investigations did not establish its mechanism.\n",
+            "patient_span": {
+              "start": 797,
+              "end": 961
+            },
+            "other_patient_quote": "- The unexplained collapse occurred 18 months before the current assessment; no later loss of consciousness is documented.\n",
+            "guideline_quote": "A person should not drive for 5 \nyears following a single blackout of \nundetermined nature.\n",
+            "guideline_span": {
+              "start": 0,
+              "end": 92
+            },
+            "source_slot": 5,
+            "source_id": "AFTD2022-BLK-COM-004"
+          },
+          {
+            "patient_sentence": 16,
+            "other_patient_sentence": 20,
+            "guideline_clause": 30,
+            "state": "supported",
+            "role": "exception",
+            "decisive": true,
+            "statement": "Investigations did not establish the mechanism (sentence 16). Guideline clause 30 states a person is not fit for an unconditional licence if blackouts cannot be diagnosed as syncope/seizure. The blackout is of undetermined nature.",
+            "patient_quote": "- A witnessed collapse at a garden centre caused an abrupt gap in awareness; the completed cardiac and neurological investigations did not establish its mechanism.\n",
+            "patient_span": {
+              "start": 797,
+              "end": 961
+            },
+            "other_patient_quote": "- The unexplained collapse occurred 18 months before the current assessment; no later loss of consciousness is documented.\n",
+            "guideline_quote": "•\t if the person has experienced blackouts \nthat cannot be diagnosed as syncope, \nseizure or another condition.\n",
+            "guideline_span": {
+              "start": 275,
+              "end": 387
+            },
+            "source_slot": 5,
+            "source_id": "AFTD2022-BLK-COM-004"
+          },
+          {
+            "patient_sentence": 20,
+            "other_patient_sentence": 19,
+            "guideline_clause": 32,
+            "state": "supported",
+            "role": "exception",
+            "decisive": false,
+            "statement": "Only one lifetime episode is documented (sentence 19/20). The conditional pathway requires no further blackouts for at least 5 years. This condition is not yet met.",
+            "patient_quote": "- The unexplained collapse occurred 18 months before the current assessment; no later loss of consciousness is documented.\n",
+            "patient_span": {
+              "start": 1231,
+              "end": 1354
+            },
+            "other_patient_quote": "- The available witness and treating records document 1 lifetime episode of loss of consciousness.\n",
+            "guideline_quote": "•\t there have been no further blackouts for \nat least 5 years.",
+            "guideline_span": {
+              "start": 706,
+              "end": 768
+            },
+            "source_slot": 5,
+            "source_id": "AFTD2022-BLK-COM-004"
+          }
+        ],
+        "reason": "The patient has a single blackout of undetermined mechanism occurring 18 months ago. Guideline clause 27 imposes a mandatory 5-year restriction. The current date (Dec 2026) is within this 5-year window relative to the event date (approx June 2025). Therefore, an unconditional licence is excluded and a conditional licence cannot be granted yet due to the time restriction."
+      },
+      {
+        "module": "diabetes",
+        "applicable": true,
+        "finding": "information_missing",
+        "prerequisites_complete": false,
+        "premises": [
+          {
+            "patient_sentence": 8,
+            "other_patient_sentence": 11,
+            "guideline_clause": 34,
+            "state": "supported",
+            "role": "exception",
+            "decisive": true,
+            "statement": "Sentence 8 describes an episode where the driver could not prepare treatment independently (sweating/confusion), requiring partner assistance. Sentence 11 confirms this was an 'assisted hypoglycaemic event' occurring 12 days ago. Guideline clause 34 defines a ",
+            "patient_quote": "- During a separate recent insulin-related episode at home, sweating and confusion prevented the driver from preparing treatment independently.\n",
+            "patient_span": {
+              "start": 184,
+              "end": 328
+            },
+            "other_patient_quote": "- An assisted hypoglycaemic event occurred 12 days ago with capillary glucose 2.3 mmol/L; the recent event record documents 1 such episode.\n",
+            "guideline_quote": "Hypoglycaemia\nDefinition: severe hypoglycaemic \nevent6,8,9\nFor the purposes of this document, a ‘severe \nhypoglycaemic event’ is defined as an event of \nhypoglycaemia of sufficient severity such that \nthe person is unable to treat the hypoglycaemia \nthemselves and so requires someone else to \nadminister treatment. ",
+            "guideline_span": {
+              "start": 7,
+              "end": 323
+            },
+            "source_slot": 6,
+            "source_id": "AFTD2022-EXP-f16638e114f1fcde"
+          },
+          {
+            "patient_sentence": 8,
+            "other_patient_sentence": 9,
+            "guideline_clause": 8,
+            "state": "supported",
+            "role": "exception",
+            "decisive": true,
+            "statement": "The event occurred 12 days ago (sentence 11). Guideline clause 8 requires no recent history of a severe hypoglycaemic event for at least 6 weeks. Since 12 days < 6 weeks, this prerequisite is not met.",
+            "patient_quote": "- During a separate recent insulin-related episode at home, sweating and confusion prevented the driver from preparing treatment independently.\n",
+            "patient_span": {
+              "start": 184,
+              "end": 328
+            },
+            "other_patient_quote": "- A partner administered oral glucose while the driver remained responsive; concentration returned after treatment, without another loss of consciousness.\n",
+            "guideline_quote": "•\t there is no recent history (generally at least \n6 weeks) of a ‘severe hypoglycaemic event’ \nas assessed by the specialist; ",
+            "guideline_span": {
+              "start": 394,
+              "end": 520
+            },
+            "source_slot": 2,
+            "source_id": "AFTD2022-DM-COM-008"
+          },
+          {
+            "patient_sentence": 9,
+            "other_patient_sentence": 8,
+            "guideline_clause": 12,
+            "state": "unknown",
+            "role": "requirement",
+            "decisive": false,
+            "statement": "Guideline clause 12 requires the person to experience early warning symptoms (awareness). Sentence 9 states concentration returned after treatment while responsive, but does not explicitly confirm or deny the presence of early warning symptoms prior to the aut",
+            "patient_quote": "- A partner administered oral glucose while the driver remained responsive; concentration returned after treatment, without another loss of consciousness.\n",
+            "patient_span": {
+              "start": 328,
+              "end": 483
+            },
+            "other_patient_quote": "- During a separate recent insulin-related episode at home, sweating and confusion prevented the driver from preparing treatment independently.\n",
+            "guideline_quote": "•\t the person experiences early warning \nsymptoms (awareness) of hypoglycaemia \n(refer to section 3.2.1); ",
+            "guideline_span": {
+              "start": 619,
+              "end": 725
+            },
+            "source_slot": 2,
+            "source_id": "AFTD2022-DM-COM-008"
+          },
+          {
+            "patient_sentence": 8,
+            "other_patient_sentence": 12,
+            "guideline_clause": 10,
+            "state": "unknown",
+            "role": "requirement",
+            "decisive": false,
+            "statement": "Guideline clause 10 requires a treatment regimen minimizing hypoglycaemia risk. Sentence 8/9 describe an insulin-related episode but do not detail the current regimen or specialist assessment of its adequacy.",
+            "patient_quote": "- During a separate recent insulin-related episode at home, sweating and confusion prevented the driver from preparing treatment independently.\n",
+            "patient_span": {
+              "start": 184,
+              "end": 328
+            },
+            "other_patient_quote": "- The current laboratory HbA1c is 7.1%.\n\n",
+            "guideline_quote": "•\t the person is following a treatment regimen \nthat minimises the risk of hypoglycaemia; \n",
+            "guideline_span": {
+              "start": 524,
+              "end": 615
+            },
+            "source_slot": 2,
+            "source_id": "AFTD2022-DM-COM-008"
+          },
+          {
+            "patient_sentence": 12,
+            "other_patient_sentence": 0,
+            "guideline_clause": 14,
+            "state": "supported",
+            "role": "exception",
+            "decisive": false,
+            "statement": "Sentence 12 reports HbA1c of 7.1%. Guideline clause 14 requires no end-organ effects affecting driving. While HbA1c is provided, specific evidence regarding end-organ effects (e.g., neuropathy, retinopathy) is absent from the supplied text.",
+            "patient_quote": "- The current laboratory HbA1c is 7.1%.\n\n",
+            "patient_span": {
+              "start": 658,
+              "end": 699
+            },
+            "other_patient_quote": "",
+            "guideline_quote": "•\t there are no end-organ effects that may \naffect driving as per this publication.",
+            "guideline_span": {
+              "start": 729,
+              "end": 812
+            },
+            "source_slot": 2,
+            "source_id": "AFTD2022-DM-COM-008"
+          }
+        ],
+        "reason": "The patient has insulin-treated diabetes and a recent severe hypoglycaemic event (12 days ago). Guideline clause 8 requires a 6-week seizure-free period since the last severe event. This condition is not met. Additionally, early warning symptoms (clause 12) and end-organ effects (clause 14) lack sufficient documentation in the supplied text to satisfy the conditional pathway prerequisites."
+      }
+    ],
+    "mechanical_flags": [],
+    "policy": "Bound model observations, not reference answers or clinically certified facts"
+  }
+}

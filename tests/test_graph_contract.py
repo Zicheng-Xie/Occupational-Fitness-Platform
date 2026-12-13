@@ -25,12 +25,16 @@ def frozen_index(tmp_path):
     write(work / "source_mapping.json", {"chunk1": ["original"]})
     write(work / "index_complete.json", {"documents": 1})
     contract = {"corpus_sha256": "corpus", "model_digest": "weights", "worker_sha256": "code"}
-    write(work / "index_manifest.json", {
-        "contract": contract, "contract_sha256": fingerprint(contract),
-        "storage_sha256": storage_files(work, "lightrag"),
-        "source_mapping_sha256": file_hash(work / "source_mapping.json"),
-        "completion_sha256": file_hash(work / "index_complete.json"),
-    })
+    write(
+        work / "index_manifest.json",
+        {
+            "contract": contract,
+            "contract_sha256": fingerprint(contract),
+            "storage_sha256": storage_files(work, "lightrag"),
+            "source_mapping_sha256": file_hash(work / "source_mapping.json"),
+            "completion_sha256": file_hash(work / "index_complete.json"),
+        },
+    )
     return work, contract
 
 
@@ -41,7 +45,9 @@ def test_other_corpus_weights_or_worker_cannot_reuse_index(tmp_path, field):
         verify_index(work, "lightrag", {**contract, field: "changed"})
 
 
-@pytest.mark.parametrize("name", ["source_mapping.json", "index_complete.json", "hypertension/kv_store_full_docs.json"])
+@pytest.mark.parametrize(
+    "name", ["source_mapping.json", "index_complete.json", "hypertension/kv_store_full_docs.json"]
+)
 def test_mapping_storage_and_completion_drift_are_detected(tmp_path, name):
     work, contract = frozen_index(tmp_path)
     write(work / name, {"changed": True})
@@ -56,9 +62,22 @@ def test_query_cache_can_grow_without_mutating_frozen_index(tmp_path):
 
 
 def query_and_row():
-    query = {"query_id": "q1", "case_id": "c1", "module": "vision", "query_audit": {"query_sha256": "text"}}
-    row = {"query_id": "q1", "case_id": "c1", "module": "vision", "query_sha256": "text",
-           "method": "lightrag", "experiment_identity": "run", "status": "completed", "source_ids": ["source"]}
+    query = {
+        "query_id": "q1",
+        "case_id": "c1",
+        "module": "vision",
+        "query_audit": {"query_sha256": "text"},
+    }
+    row = {
+        "query_id": "q1",
+        "case_id": "c1",
+        "module": "vision",
+        "query_sha256": "text",
+        "method": "lightrag",
+        "experiment_identity": "run",
+        "status": "completed",
+        "source_ids": ["source"],
+    }
     return query, row, [{"source_id": "source", "module": "vision"}]
 
 
@@ -72,7 +91,9 @@ def test_partial_result_is_not_complete_and_duplicate_result_is_rejected():
 def test_failed_external_framework_cannot_return_substitute_evidence():
     q, row, units = query_and_row()
     with pytest.raises(ValueError, match="no substitute"):
-        validate_records([{**row, "status": "index_failed", "error": "failed"}], [q], "lightrag", units, "run")
+        validate_records(
+            [{**row, "status": "index_failed", "error": "failed"}], [q], "lightrag", units, "run"
+        )
 
 
 def test_out_of_module_original_is_rejected():

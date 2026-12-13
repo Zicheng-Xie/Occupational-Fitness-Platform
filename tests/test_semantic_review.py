@@ -259,9 +259,7 @@ def test_independent_review_promotes_only_deterministically_grounded_omission(wo
             }
         ]
     }
-    promoted, fields = promote_grounded_omissions(
-        omitted, observations, workflow.book.field_specs
-    )
+    promoted, fields = promote_grounded_omissions(omitted, observations, workflow.book.field_specs)
     assert fields == ["hearing.clinical_assessment"]
     assert promoted.facts["hearing.clinical_assessment"].value == "possible_hearing_loss"
 
@@ -274,9 +272,7 @@ def test_independent_review_promotes_only_deterministically_grounded_omission(wo
             }
         ]
     }
-    unchanged, fields = promote_grounded_omissions(
-        omitted, unsupported, workflow.book.field_specs
-    )
+    unchanged, fields = promote_grounded_omissions(omitted, unsupported, workflow.book.field_specs)
     assert fields == []
     assert unchanged.facts["hearing.aided_standard_met"].status == "unknown"
 

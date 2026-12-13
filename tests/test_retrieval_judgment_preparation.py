@@ -9,13 +9,31 @@ from tools.prepare_retrieval_judgments import common_evidence
 
 
 def inputs():
-    patient = {"licence_context": "commercial", "modules": ["hypertension"],
-               "nurse_note": "Repeated BP 178/106; no medication side effects.",
-               "verified_patient_facts": {"cardiovascular.blood_pressure.persistent_systolic": {
-                   "value": 178, "patient_quotes": ["Repeated BP 178/106"]}}}
-    units = {sid: {"module": "hypertension", "licence_context": "commercial", "evidence_text": text,
-                   "section": "2.3.1", "pdf_page": 99, "printed_page": 88}
-             for sid, text in (("a", "A complete original criterion."), ("b", "B complete conditional criterion."))}
+    patient = {
+        "licence_context": "commercial",
+        "modules": ["hypertension"],
+        "nurse_note": "Repeated BP 178/106; no medication side effects.",
+        "verified_patient_facts": {
+            "cardiovascular.blood_pressure.persistent_systolic": {
+                "value": 178,
+                "patient_quotes": ["Repeated BP 178/106"],
+            }
+        },
+    }
+    units = {
+        sid: {
+            "module": "hypertension",
+            "licence_context": "commercial",
+            "evidence_text": text,
+            "section": "2.3.1",
+            "pdf_page": 99,
+            "printed_page": 88,
+        }
+        for sid, text in (
+            ("a", "A complete original criterion."),
+            ("b", "B complete conditional criterion."),
+        )
+    }
     return patient, units
 
 
@@ -27,7 +45,11 @@ def test_same_patient_and_prompt_across_evidence_and_no_evidence_controls():
     first, second = [judgment_request(config, "llama3:8b", p) for p in (full, empty)]
     assert first["messages"][0] == second["messages"][0]
     bodies = [json.loads(body["messages"][1]["content"]) for body in (first, second)]
-    assert bodies[0]["verified_patient_facts"] == bodies[1]["verified_patient_facts"] == patient["verified_patient_facts"]
+    assert (
+        bodies[0]["verified_patient_facts"]
+        == bodies[1]["verified_patient_facts"]
+        == patient["verified_patient_facts"]
+    )
     assert bodies[1]["guideline_evidence"] == []
     assert "reference_outcome" not in bodies[0]
 

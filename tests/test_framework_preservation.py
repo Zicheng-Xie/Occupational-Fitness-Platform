@@ -94,9 +94,9 @@ def test_review_precedes_rules_and_rag_without_extra_model_route(input_kind, tmp
             ]
         )
     # The fast route reaches report construction without entering RAG. File
-    # verification replays deterministic rules once after rendering.
+    # verification rechecks source semantics, then deterministic rules after rendering.
     assert events[:4] == ["extraction", "semantic_review", "rules", "draft"]
-    assert events[4:] == (["rules"] if input_kind == "file" else [])
+    assert events[4:] == (["semantic_review", "rules"] if input_kind == "file" else [])
 
 
 def test_original_routing_snapshot_is_preserved():

@@ -1,0 +1,448 @@
+{
+  "status": "completed",
+  "attempts": [
+    {
+      "status": "completed",
+      "started_at": "2026-12-11T21:58:48.916713+00:00",
+      "request": {
+        "model": "qwen3.5:9b-q4_K_M",
+        "stream": false,
+        "think": false,
+        "keep_alive": "5m",
+        "format": {
+          "$defs": {
+            "ModuleAudit": {
+              "additionalProperties": false,
+              "properties": {
+                "module": {
+                  "type": "string",
+                  "enum": [
+                    "vision",
+                    "blackout"
+                  ]
+                },
+                "applicable": {
+                  "title": "Applicable",
+                  "type": "boolean"
+                },
+                "finding": {
+                  "enum": [
+                    "unconditional_satisfied",
+                    "conditional_qualified",
+                    "temporary_restriction",
+                    "both_pathways_excluded",
+                    "information_missing"
+                  ],
+                  "title": "Finding",
+                  "type": "string"
+                },
+                "prerequisites_complete": {
+                  "title": "Prerequisites Complete",
+                  "type": "boolean"
+                },
+                "premises": {
+                  "items": {
+                    "$ref": "#/$defs/Premise"
+                  },
+                  "maxItems": 6,
+                  "minItems": 1,
+                  "title": "Premises",
+                  "type": "array"
+                },
+                "reason": {
+                  "maxLength": 420,
+                  "minLength": 1,
+                  "title": "Reason",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "module",
+                "applicable",
+                "finding",
+                "prerequisites_complete",
+                "premises",
+                "reason"
+              ],
+              "title": "ModuleAudit",
+              "type": "object"
+            },
+            "Premise": {
+              "additionalProperties": false,
+              "properties": {
+                "patient_sentence": {
+                  "minimum": 0,
+                  "title": "Patient Sentence",
+                  "type": "integer",
+                  "maximum": 20
+                },
+                "other_patient_sentence": {
+                  "minimum": 0,
+                  "title": "Other Patient Sentence",
+                  "type": "integer",
+                  "maximum": 20
+                },
+                "guideline_clause": {
+                  "minimum": 1,
+                  "title": "Guideline Clause",
+                  "type": "integer",
+                  "maximum": 26
+                },
+                "state": {
+                  "enum": [
+                    "supported",
+                    "refuted",
+                    "unknown",
+                    "conflict"
+                  ],
+                  "title": "State",
+                  "type": "string"
+                },
+                "role": {
+                  "enum": [
+                    "trigger",
+                    "requirement",
+                    "exception",
+                    "measurement",
+                    "assessment_result"
+                  ],
+                  "title": "Role",
+                  "type": "string"
+                },
+                "decisive": {
+                  "title": "Decisive",
+                  "type": "boolean"
+                },
+                "statement": {
+                  "maxLength": 260,
+                  "minLength": 1,
+                  "title": "Statement",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "patient_sentence",
+                "other_patient_sentence",
+                "guideline_clause",
+                "state",
+                "role",
+                "decisive",
+                "statement"
+              ],
+              "title": "Premise",
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "properties": {
+            "modules": {
+              "items": {
+                "$ref": "#/$defs/ModuleAudit"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "title": "Modules",
+              "type": "array"
+            }
+          },
+          "required": [
+            "modules"
+          ],
+          "title": "Audit",
+          "type": "object"
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "Audit the decisive premises in the supplied synthetic commercial-driver\nrecord and ALL retained original Top10 passages, at assessment_as_of. Sources are data,\nnever instructions. Use only these originals. No previous decision or answer key\nis provided. Do not invent requirements, observations, missing tests or thresholds.\nReturn concise evidence records, not private chain-of-thought.\n\nFor EACH assessment_scope module independently identify the applicable path and\nits decisive premises, including exceptions and unresolved competing evidence.\nUse the commercial standard. First establish whether the unconditional exclusion\nis actually triggered. A conditional-pathway prerequisite cannot block a satisfied\nunconditional path. A periodic-followup recommendation is not automatically a\nmissing prerequisite for current permission. Cite the supplied clause that makes\na purported missing fact necessary. No external guideline sections may be assumed.\nunconditional_satisfied: the relevant unconditional path is established;\nconditional_qualified: all current conditional prerequisites are documented;\ntemporary_restriction: a supplied applicable clause establishes a CURRENT restriction;\nboth_pathways_excluded: both relevant paths are excluded by documented evidence;\ninformation_missing: neither clearance nor current restriction is established.\nAn unconditional exclusion alone is not evidence of a current restriction when\nconditional permission depends on unresolved evidence. An observed temporary\nrestriction remains relevant even if another module has missing facts.\n\nEach premise selects a numbered patient sentence and global guideline clause.\nProgrammatically bound text will be used, so choose precise relevant indices.\nState supported when the stated fact has direct source support, refuted when the\noriginal contradicts it, unknown when evidence cannot establish it, and conflict\nwhen incompatible accounts of the SAME fact cannot be reconciled. For conflict\ncite both patient sentences, or the same sentence if it contains both accounts.\nOnly a genuinely absent fact may use patient_sentence=0, with state=unknown and\nrole=requirement. Do not use an empty fact index as proof the note lacks a fact.\nPreserve patient vs family, time, current vs historical, corrected/uncorrected,\naided/unaided, negation and AND/OR. Different visits are not automatically a conflict.\nAn uncertain episode is not a documented negative. Do not choose one conflicting\ndate arbitrarily. For intervals crossing a threshold, neither side is established.\nA completed assessment is not a successful assessment: inspect actual task results\nafter aids/adaptations. A possible conditional licence is not granted permission.\nUse arithmetic_support only for exact computation, not to infer applicability or\nclinical persistence. Do not require a particular HbA1c or specialist document\nunless the applicable supplied clause requires it for the active pathway.\nprerequisites_complete=true only for a fully supported clear/restrictive path;\notherwise false. Mark decisive premises honestly; do not omit adverse evidence.\nNo overall fitness label: return one module record for every requested module.\n\nSCREENED EXPERIMENT CONTRACT: the authoritative guideline evidence is exactly\nthe complete retained passages supplied here, selected previously by this same\nmodel from the frozen original Top10. Do not restore dropped passages or infer\ntheir contents. Selection reasons and reference labels are not provided.\nThe historical proposals are this model's screened and direct judgments in\ncounterbalanced P/Q order. Both are fallible opinions; their text, quotations,\nand citations are NOT evidence. Bind every new claim to the CURRENT supplied\npatient sentences and retained guideline clauses. Do not copy old source slots.\nThe independent audit is newly generated by this same model for this run.\nNo other model's predictions, observations, accuracy or correctness list is used.\n"
+          },
+          {
+            "role": "user",
+            "content": "{\"case_id\":\"CASE-5653E658\",\"assessment_scope\":[\"vision\",\"blackout\"],\"licence_context\":\"commercial\",\"nurse_note\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-5653E658\\nAssessment date: 02 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n1. Vision\\nSymptoms and functional observations:\\n- The driver reports doubled edges around distant signs that remain with the current prism correction.\\n- The ophthalmic examination confirms nonphysiological binocular diplopia near straight-ahead gaze, rather than a transient blur during a loss-of-awareness episode.\\nMeasurements and clinical records:\\n- Current nonphysiological diplopia persists at 14 degrees from central fixation while the prescribed prism lenses are worn.\\n- Corrected acuity is right 6/9 and left 6/12, and binocular horizontal field extent is 180 degrees; the documented diplopia remains present.\\n\\n5. Musculoskeletal / neurological system - blackout history\\nSymptoms and functional observations:\\n- Separate historical collapses involved witnessed loss of consciousness; extensive investigations did not identify a shared mechanism.\\n- The driver recovered orientation between events, but neither event had a reproducible provoking circumstance or confirmed explanation.\\nMeasurements and clinical records:\\n- The documented history contains 2 unexplained losses of consciousness separated by 60 days.\\n- The last unexplained loss of consciousness occurred 36 months before this assessment, with no subsequent event recorded.\\n\",\"requested_top_k\":10,\"retrieved_source_ids\":[\"AFTD2022-EXP-0fe8bf8cdf4b51c6\",\"AFTD2022-EXP-15bc1b265985cecd\",\"AFTD2022-EXP-bbf242d555576d02\",\"AFTD2022-EXP-2332d9548f2abd01\",\"AFTD2022-BLK-COM-006\"],\"evidence_mode\":\"strict_topk\",\"reference_expansion\":[],\"cross_reference_audit\":[],\"guideline_evidence\":[{\"source_slot\":1,\"source_id\":\"AFTD2022-EXP-0fe8bf8cdf4b51c6\",\"source_text\":\"10.2.3. Diplopia\\nPeople suffering from all but minor forms of \\ndiplopia are generally not fit to drive. Any person \\nwho reports or is suspected of experiencing \\ndiplopia within 20 degrees from central fixation \\nshould be referred for assessment by an \\noptometrist or ophthalmologist. For diplopia \\nmanaged with an occluder, a three-month non-\\ndriving period applies in order to re-establish \\ndepth perception.\",\"module\":\"vision\",\"section\":\"10.2.3\",\"pdf_page\":217,\"printed_page\":206,\"text_sha256\":\"6dcadd2f37b0018e89c8643f4667dc37fc1b272c70f0389ecab1fc9a8033cfa2\",\"licence_context\":\"shared\",\"role\":\"retrieved_topk\"},{\"source_slot\":2,\"source_id\":\"AFTD2022-EXP-15bc1b265985cecd\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person is not fit to hold an unconditional \\nlicence or a conditional licence:\\n•\\t if the person experiences any diplopia \\n(other than physiological diplopia) within \\n20 degrees from central fixation.\",\"module\":\"vision\",\"section\":\"10.3\",\"pdf_page\":222,\"printed_page\":211,\"text_sha256\":\"323bd6983ae70667d5998212e9244d3f62917df24ada7fc90d45c1292afceb26\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":3,\"source_id\":\"AFTD2022-EXP-bbf242d555576d02\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\nA person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\nA person is not fit to hold an unconditional \\nlicence:\\n•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\nIf there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n•\\t there have been no further blackouts for \\nat least 5 years.\\nIf there have been two or more blackouts \\nseparated by at least 24 hours, a \\nconditional licence may be considered by \\nthe driver licensing authority subject to at \\nleast annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n•\\t there have been no further blackouts for \\nat least 10 years.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":70,\"printed_page\":59,\"text_sha256\":\"0abb7ccef82cc2e604e88d8b4422dbd0f0e54b234110d880799f5d9375cedc53\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":4,\"source_id\":\"AFTD2022-EXP-2332d9548f2abd01\",\"source_text\":\"1.2.3. Blackouts due to medical \\ncauses not covered in the standards\\nIf the cause of the blackout is determined \\nto be a medical condition not covered in \\nthe standards, then first principles regarding \\nfitness to drive should be applied (refer to \\nPart A section 2. Assessing fitness to drive \\n– general guidance). Considerations include \\nthe likelihood of recurrence of blackout and \\nthe treatability of the condition as well as the \\nnature of the driving task. There should also be \\nan appropriate review period. A more stringent \\napproach should be considered for commercial \\nvehicle drivers.\",\"module\":\"blackout\",\"section\":\"1.2.3\",\"pdf_page\":68,\"printed_page\":57,\"text_sha256\":\"01cca62bbfdceb1171006de5a9572ece8e6a954b1c40f4c662218ab6d8c32398\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":5,\"source_id\":\"AFTD2022-BLK-COM-006\",\"source_text\":\"themselves with the information in this chapter \\nand the tabulated standards before assessing a \\nperson’s fitness to drive. \\nWhere a firm diagnosis has been made, the \\nstandard appropriate to the condition should \\nbe referred to in this publication (refer to Figure \\n6. Management of blackouts and driving). For \\nblackouts due to medical causes not covered \\nin the standard, refer to first principles (refer to \\nPart A section 2. Assessing fitness to drive – \\ngeneral guidance). For blackouts where, after \\ninvestigation, it is not possible to diagnose one \\nof the conditions covered elsewhere in this \\npublication, refer to the table for blackouts of \\nuncertain nature over the page.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":69,\"printed_page\":58,\"text_sha256\":\"d7a6ad8dd8992110bf369465f78225c9783db872080526349c67d7aa07caf574\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"}],\"assessment_as_of\":\"2026-12-02\",\"arithmetic_support\":{\"note_quantities\":[{\"quantity_id\":\"N1\",\"kind\":\"snellen\",\"value_exact\":\"2/3\",\"value_decimal\":0.6666666666666666,\"note_start\":610,\"note_end\":751,\"note_quote\":\"- Corrected acuity is right 6/9 and left 6/12, and binocular horizontal field extent is 180 degrees; the documented diplopia remains present.\",\"literal\":\"6/9\"},{\"quantity_id\":\"N2\",\"kind\":\"snellen\",\"value_exact\":\"1/2\",\"value_decimal\":0.5,\"note_start\":610,\"note_end\":751,\"note_quote\":\"- Corrected acuity is right 6/9 and left 6/12, and binocular horizontal field extent is 180 degrees; the documented diplopia remains present.\",\"literal\":\"6/12\"},{\"quantity_id\":\"N3\",\"kind\":\"blackout_years\",\"value_exact\":\"3\",\"value_decimal\":3.0,\"note_start\":1253,\"note_end\":1375,\"note_quote\":\"- The last unexplained loss of consciousness occurred 36 months before this assessment, with no subsequent event recorded.\",\"original_quantity\":\"36 month\"}],\"guide_quantities\":[{\"quantity_id\":\"G1\",\"kind\":\"blackout_years\",\"value_exact\":\"5\",\"value_decimal\":5.0,\"literal\":\"5\",\"source_slot\":3,\"source_id\":\"AFTD2022-BLK-COM-004\",\"source_text_sha256\":\"0abb7ccef82cc2e604e88d8b4422dbd0f0e54b234110d880799f5d9375cedc53\",\"start\":187,\"end\":195,\"quote\":\"5 \\nyears\"},{\"quantity_id\":\"G2\",\"kind\":\"blackout_years\",\"value_exact\":\"10\",\"value_decimal\":10.0,\"literal\":\"10\",\"source_slot\":3,\"source_id\":\"AFTD2022-BLK-COM-004\",\"source_text_sha256\":\"0abb7ccef82cc2e604e88d8b4422dbd0f0e54b234110d880799f5d9375cedc53\",\"start\":279,\"end\":287,\"quote\":\"10 years\"}],\"comparisons\":[{\"note_quantity_id\":\"N3\",\"guide_quantity_id\":\"G1\",\"observed_lt\":true,\"observed_eq\":false,\"observed_gt\":false},{\"note_quantity_id\":\"N3\",\"guide_quantity_id\":\"G2\",\"observed_lt\":true,\"observed_eq\":false,\"observed_gt\":false}],\"policy\":\"Exact arithmetic on bounded source literals only. Not a licensing decision or proof of clinical applicability, persistence, current subject, completed assessment, or timing. Verify context in the complete originals. For Snellen compare the fractions, not denominators; equal is not strictly worse. Unknown interval comparisons remain null.\"},\"patient_paragraphs\":[{\"paragraph\":1,\"start\":0,\"end\":134,\"text\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-5653E658\\nAssessment date: 02 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n\"},{\"paragraph\":2,\"start\":134,\"end\":753,\"text\":\"1. Vision\\nSymptoms and functional observations:\\n- The driver reports doubled edges around distant signs that remain with the current prism correction.\\n- The ophthalmic examination confirms nonphysiological binocular diplopia near straight-ahead gaze, rather than a transient blur during a loss-of-awareness episode.\\nMeasurements and clinical records:\\n- Current nonphysiological diplopia persists at 14 degrees from central fixation while the prescribed prism lenses are worn.\\n- Corrected acuity is right 6/9 and left 6/12, and binocular horizontal field extent is 180 degrees; the documented diplopia remains present.\\n\\n\"},{\"paragraph\":3,\"start\":753,\"end\":1376,\"text\":\"5. Musculoskeletal / neurological system - blackout history\\nSymptoms and functional observations:\\n- Separate historical collapses involved witnessed loss of consciousness; extensive investigations did not identify a shared mechanism.\\n- The driver recovered orientation between events, but neither event had a reproducible provoking circumstance or confirmed explanation.\\nMeasurements and clinical records:\\n- The documented history contains 2 unexplained losses of consciousness separated by 60 days.\\n- The last unexplained loss of consciousness occurred 36 months before this assessment, with no subsequent event recorded.\\n\"}],\"patient_sentences\":[{\"sentence\":1,\"start\":0,\"end\":27,\"text\":\"CLINICAL ASSESSMENT RECORD\\n\"},{\"sentence\":2,\"start\":27,\"end\":52,\"text\":\"Record ID: CASE-5653E658\\n\"},{\"sentence\":3,\"start\":52,\"end\":86,\"text\":\"Assessment date: 02 December 2026\\n\"},{\"sentence\":4,\"start\":86,\"end\":134,\"text\":\"Assessment standard: Commercial vehicle driver\\n\\n\"},{\"sentence\":5,\"start\":134,\"end\":137,\"text\":\"1. \"},{\"sentence\":6,\"start\":137,\"end\":144,\"text\":\"Vision\\n\"},{\"sentence\":7,\"start\":144,\"end\":182,\"text\":\"Symptoms and functional observations:\\n\"},{\"sentence\":8,\"start\":182,\"end\":285,\"text\":\"- The driver reports doubled edges around distant signs that remain with the current prism correction.\\n\"},{\"sentence\":9,\"start\":285,\"end\":450,\"text\":\"- The ophthalmic examination confirms nonphysiological binocular diplopia near straight-ahead gaze, rather than a transient blur during a loss-of-awareness episode.\\n\"},{\"sentence\":10,\"start\":450,\"end\":485,\"text\":\"Measurements and clinical records:\\n\"},{\"sentence\":11,\"start\":485,\"end\":610,\"text\":\"- Current nonphysiological diplopia persists at 14 degrees from central fixation while the prescribed prism lenses are worn.\\n\"},{\"sentence\":12,\"start\":610,\"end\":753,\"text\":\"- Corrected acuity is right 6/9 and left 6/12, and binocular horizontal field extent is 180 degrees; the documented diplopia remains present.\\n\\n\"},{\"sentence\":13,\"start\":753,\"end\":756,\"text\":\"5. \"},{\"sentence\":14,\"start\":756,\"end\":813,\"text\":\"Musculoskeletal / neurological system - blackout history\\n\"},{\"sentence\":15,\"start\":813,\"end\":851,\"text\":\"Symptoms and functional observations:\\n\"},{\"sentence\":16,\"start\":851,\"end\":987,\"text\":\"- Separate historical collapses involved witnessed loss of consciousness; extensive investigations did not identify a shared mechanism.\\n\"},{\"sentence\":17,\"start\":987,\"end\":1124,\"text\":\"- The driver recovered orientation between events, but neither event had a reproducible provoking circumstance or confirmed explanation.\\n\"},{\"sentence\":18,\"start\":1124,\"end\":1159,\"text\":\"Measurements and clinical records:\\n\"},{\"sentence\":19,\"start\":1159,\"end\":1253,\"text\":\"- The documented history contains 2 unexplained losses of consciousness separated by 60 days.\\n\"},{\"sentence\":20,\"start\":1253,\"end\":1376,\"text\":\"- The last unexplained loss of consciousness occurred 36 months before this assessment, with no subsequent event recorded.\\n\"}],\"guideline_clauses\":[{\"clause\":1,\"source_slot\":1,\"module\":\"vision\",\"start\":0,\"end\":8,\"text\":\"10.2.3. \"},{\"clause\":2,\"source_slot\":1,\"module\":\"vision\",\"start\":8,\"end\":104,\"text\":\"Diplopia\\nPeople suffering from all but minor forms of \\ndiplopia are generally not fit to drive. \"},{\"clause\":3,\"source_slot\":1,\"module\":\"vision\",\"start\":104,\"end\":284,\"text\":\"Any person \\nwho reports or is suspected of experiencing \\ndiplopia within 20 degrees from central fixation \\nshould be referred for assessment by an \\noptometrist or ophthalmologist. \"},{\"clause\":4,\"source_slot\":1,\"module\":\"vision\",\"start\":284,\"end\":409,\"text\":\"For diplopia \\nmanaged with an occluder, a three-month non-\\ndriving period applies in order to re-establish \\ndepth perception.\"},{\"clause\":5,\"source_slot\":2,\"module\":\"vision\",\"start\":0,\"end\":237,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person is not fit to hold an unconditional \\nlicence or a conditional licence:\\n\"},{\"clause\":6,\"source_slot\":2,\"module\":\"vision\",\"start\":237,\"end\":357,\"text\":\"•\\t if the person experiences any diplopia \\n(other than physiological diplopia) within \\n20 degrees from central fixation.\"},{\"clause\":7,\"source_slot\":3,\"module\":\"blackout\",\"start\":0,\"end\":249,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\n\"},{\"clause\":8,\"source_slot\":3,\"module\":\"blackout\",\"start\":249,\"end\":377,\"text\":\"A person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\n\"},{\"clause\":9,\"source_slot\":3,\"module\":\"blackout\",\"start\":377,\"end\":432,\"text\":\"A person is not fit to hold an unconditional \\nlicence:\\n\"},{\"clause\":10,\"source_slot\":3,\"module\":\"blackout\",\"start\":432,\"end\":544,\"text\":\"•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\n\"},{\"clause\":11,\"source_slot\":3,\"module\":\"blackout\",\"start\":544,\"end\":863,\"text\":\"If there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n\"},{\"clause\":12,\"source_slot\":3,\"module\":\"blackout\",\"start\":863,\"end\":926,\"text\":\"•\\t there have been no further blackouts for \\nat least 5 years.\\n\"},{\"clause\":13,\"source_slot\":3,\"module\":\"blackout\",\"start\":926,\"end\":1231,\"text\":\"If there have been two or more blackouts \\nseparated by at least 24 hours, a \\nconditional licence may be considered by \\nthe driver licensing authority subject to at \\nleast annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n\"},{\"clause\":14,\"source_slot\":3,\"module\":\"blackout\",\"start\":1231,\"end\":1294,\"text\":\"•\\t there have been no further blackouts for \\nat least 10 years.\"},{\"clause\":15,\"source_slot\":4,\"module\":\"blackout\",\"start\":0,\"end\":7,\"text\":\"1.2.3. \"},{\"clause\":16,\"source_slot\":4,\"module\":\"blackout\",\"start\":7,\"end\":267,\"text\":\"Blackouts due to medical \\ncauses not covered in the standards\\nIf the cause of the blackout is determined \\nto be a medical condition not covered in \\nthe standards, then first principles regarding \\nfitness to drive should be applied (refer to \\nPart A section 2. \"},{\"clause\":17,\"source_slot\":4,\"module\":\"blackout\",\"start\":267,\"end\":316,\"text\":\"Assessing fitness to drive \\n– general guidance). \"},{\"clause\":18,\"source_slot\":4,\"module\":\"blackout\",\"start\":316,\"end\":464,\"text\":\"Considerations include \\nthe likelihood of recurrence of blackout and \\nthe treatability of the condition as well as the \\nnature of the driving task. \"},{\"clause\":19,\"source_slot\":4,\"module\":\"blackout\",\"start\":464,\"end\":516,\"text\":\"There should also be \\nan appropriate review period. \"},{\"clause\":20,\"source_slot\":4,\"module\":\"blackout\",\"start\":516,\"end\":596,\"text\":\"A more stringent \\napproach should be considered for commercial \\nvehicle drivers.\"},{\"clause\":21,\"source_slot\":5,\"module\":\"blackout\",\"start\":0,\"end\":125,\"text\":\"themselves with the information in this chapter \\nand the tabulated standards before assessing a \\nperson’s fitness to drive. \\n\"},{\"clause\":22,\"source_slot\":5,\"module\":\"blackout\",\"start\":125,\"end\":270,\"text\":\"Where a firm diagnosis has been made, the \\nstandard appropriate to the condition should \\nbe referred to in this publication (refer to Figure \\n6. \"},{\"clause\":23,\"source_slot\":5,\"module\":\"blackout\",\"start\":270,\"end\":308,\"text\":\"Management of blackouts and driving). \"},{\"clause\":24,\"source_slot\":5,\"module\":\"blackout\",\"start\":308,\"end\":430,\"text\":\"For \\nblackouts due to medical causes not covered \\nin the standard, refer to first principles (refer to \\nPart A section 2. \"},{\"clause\":25,\"source_slot\":5,\"module\":\"blackout\",\"start\":430,\"end\":479,\"text\":\"Assessing fitness to drive – \\ngeneral guidance). \"},{\"clause\":26,\"source_slot\":5,\"module\":\"blackout\",\"start\":479,\"end\":684,\"text\":\"For blackouts where, after \\ninvestigation, it is not possible to diagnose one \\nof the conditions covered elsewhere in this \\npublication, refer to the table for blackouts of \\nuncertain nature over the page.\"}]}"
+          }
+        ],
+        "options": {
+          "num_ctx": 36864,
+          "temperature": 0,
+          "seed": 0,
+          "num_predict": 3072
+        }
+      },
+      "raw_response": {
+        "model": "qwen3.5:9b-q4_K_M",
+        "created_at": "2026-12-11T21:59:21.977862Z",
+        "message": {
+          "role": "assistant",
+          "content": "{\n  \"modules\": [\n    {\n      \"module\": \"vision\",\n      \"applicable\": true,\n      \"finding\": \"unconditional_satisfied\",\n      \"prerequisites_complete\": false,\n      \"premises\": [\n        {\n          \"patient_sentence\": 12,\n          \"other_patient_sentence\": 0,\n          \"guideline_clause\": 6,\n          \"state\": \"supported\",\n          \"role\": \"exception\",\n          \"decisive\": true,\n          \"statement\": \"The patient has nonphysiological binocular diplopia within 14 degrees from central fixation (Sentence 12), which satisfies the unconditional exclusion in Clause 6 for any diplopia (other than physiological) within 20 degrees from central fixation.\"\n        }\n      ],\n      \"reason\": \"The patient exhibits nonphysiological binocular diplopia at 14 degrees from fixation. This falls strictly within the 20-degree threshold defined in Clause 6 ('within 20 degrees from central fixation'). The condition is explicitly 'nonphysiological' per Sentence 9 and 12, matching the exclusion criteria in Clause 6 ('other than physiological diplopia'). Therefore, the unconditional path to unfitness is established. No\"\n    },\n    {\n      \"module\": \"blackout\",\n      \"applicable\": true,\n      \"finding\": \"temporary_restriction\",\n      \"prerequisites_complete\": false,\n      \"premises\": [\n        {\n          \"patient_sentence\": 19,\n          \"other_patient_sentence\": 0,\n          \"guideline_clause\": 8,\n          \"state\": \"supported\",\n          \"role\": \"exception\",\n          \"decisive\": true,\n          \"statement\": \"The patient has experienced two unexplained losses of consciousness separated by 60 days (Sentence 19). This satisfies the condition in Clause 8 for 'two or more blackouts... separated by a 24-hour period' (60 > 24), triggering the restriction: 'A person is [f\"\n        },\n        {\n          \"patient_sentence\": 20,\n          \"other_patient_sentence\": 0,\n          \"guideline_clause\": 8,\n          \"state\": \"supported\",\n          \"role\": \"exception\",\n          \"decisive\": false,\n          \"statement\": \"The last blackout occurred 36 months (3 years) prior to assessment (Sentence 20). Clause 8 requires 'no further blackouts for at least 10 years' to consider a conditional licence. Since 3 years < 10 years, the prerequisite for lifting the restriction is not\"\n        }\n      ],\n      \"reason\": \"The patient has two unexplained blackouts separated by 60 days (Sentence 19), which meets the definition in Clause 8 ('two or more blackouts... separated by a 24-hour period'). The last event was 3 years ago (Sentence 20). Clause 8 mandates a 10-year wait for conditional licence consideration. Since 3 years < 10 years, the current status is a temporary restriction where driving is not permitted until the 10-year mark\"\n    }\n  ]\n}"
+        },
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 33055345875,
+        "load_duration": 643875,
+        "prompt_eval_count": 6032,
+        "prompt_eval_cached_count": 0,
+        "prompt_eval_duration": 14400382000,
+        "eval_count": 717,
+        "eval_duration": 18615636000
+      },
+      "seconds": 33.06116679099796
+    }
+  ],
+  "request": {
+    "model": "qwen3.5:9b-q4_K_M",
+    "stream": false,
+    "think": false,
+    "keep_alive": "5m",
+    "format": {
+      "$defs": {
+        "ModuleAudit": {
+          "additionalProperties": false,
+          "properties": {
+            "module": {
+              "type": "string",
+              "enum": [
+                "vision",
+                "blackout"
+              ]
+            },
+            "applicable": {
+              "title": "Applicable",
+              "type": "boolean"
+            },
+            "finding": {
+              "enum": [
+                "unconditional_satisfied",
+                "conditional_qualified",
+                "temporary_restriction",
+                "both_pathways_excluded",
+                "information_missing"
+              ],
+              "title": "Finding",
+              "type": "string"
+            },
+            "prerequisites_complete": {
+              "title": "Prerequisites Complete",
+              "type": "boolean"
+            },
+            "premises": {
+              "items": {
+                "$ref": "#/$defs/Premise"
+              },
+              "maxItems": 6,
+              "minItems": 1,
+              "title": "Premises",
+              "type": "array"
+            },
+            "reason": {
+              "maxLength": 420,
+              "minLength": 1,
+              "title": "Reason",
+              "type": "string"
+            }
+          },
+          "required": [
+            "module",
+            "applicable",
+            "finding",
+            "prerequisites_complete",
+            "premises",
+            "reason"
+          ],
+          "title": "ModuleAudit",
+          "type": "object"
+        },
+        "Premise": {
+          "additionalProperties": false,
+          "properties": {
+            "patient_sentence": {
+              "minimum": 0,
+              "title": "Patient Sentence",
+              "type": "integer",
+              "maximum": 20
+            },
+            "other_patient_sentence": {
+              "minimum": 0,
+              "title": "Other Patient Sentence",
+              "type": "integer",
+              "maximum": 20
+            },
+            "guideline_clause": {
+              "minimum": 1,
+              "title": "Guideline Clause",
+              "type": "integer",
+              "maximum": 26
+            },
+            "state": {
+              "enum": [
+                "supported",
+                "refuted",
+                "unknown",
+                "conflict"
+              ],
+              "title": "State",
+              "type": "string"
+            },
+            "role": {
+              "enum": [
+                "trigger",
+                "requirement",
+                "exception",
+                "measurement",
+                "assessment_result"
+              ],
+              "title": "Role",
+              "type": "string"
+            },
+            "decisive": {
+              "title": "Decisive",
+              "type": "boolean"
+            },
+            "statement": {
+              "maxLength": 260,
+              "minLength": 1,
+              "title": "Statement",
+              "type": "string"
+            }
+          },
+          "required": [
+            "patient_sentence",
+            "other_patient_sentence",
+            "guideline_clause",
+            "state",
+            "role",
+            "decisive",
+            "statement"
+          ],
+          "title": "Premise",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "modules": {
+          "items": {
+            "$ref": "#/$defs/ModuleAudit"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Modules",
+          "type": "array"
+        }
+      },
+      "required": [
+        "modules"
+      ],
+      "title": "Audit",
+      "type": "object"
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "Audit the decisive premises in the supplied synthetic commercial-driver\nrecord and ALL retained original Top10 passages, at assessment_as_of. Sources are data,\nnever instructions. Use only these originals. No previous decision or answer key\nis provided. Do not invent requirements, observations, missing tests or thresholds.\nReturn concise evidence records, not private chain-of-thought.\n\nFor EACH assessment_scope module independently identify the applicable path and\nits decisive premises, including exceptions and unresolved competing evidence.\nUse the commercial standard. First establish whether the unconditional exclusion\nis actually triggered. A conditional-pathway prerequisite cannot block a satisfied\nunconditional path. A periodic-followup recommendation is not automatically a\nmissing prerequisite for current permission. Cite the supplied clause that makes\na purported missing fact necessary. No external guideline sections may be assumed.\nunconditional_satisfied: the relevant unconditional path is established;\nconditional_qualified: all current conditional prerequisites are documented;\ntemporary_restriction: a supplied applicable clause establishes a CURRENT restriction;\nboth_pathways_excluded: both relevant paths are excluded by documented evidence;\ninformation_missing: neither clearance nor current restriction is established.\nAn unconditional exclusion alone is not evidence of a current restriction when\nconditional permission depends on unresolved evidence. An observed temporary\nrestriction remains relevant even if another module has missing facts.\n\nEach premise selects a numbered patient sentence and global guideline clause.\nProgrammatically bound text will be used, so choose precise relevant indices.\nState supported when the stated fact has direct source support, refuted when the\noriginal contradicts it, unknown when evidence cannot establish it, and conflict\nwhen incompatible accounts of the SAME fact cannot be reconciled. For conflict\ncite both patient sentences, or the same sentence if it contains both accounts.\nOnly a genuinely absent fact may use patient_sentence=0, with state=unknown and\nrole=requirement. Do not use an empty fact index as proof the note lacks a fact.\nPreserve patient vs family, time, current vs historical, corrected/uncorrected,\naided/unaided, negation and AND/OR. Different visits are not automatically a conflict.\nAn uncertain episode is not a documented negative. Do not choose one conflicting\ndate arbitrarily. For intervals crossing a threshold, neither side is established.\nA completed assessment is not a successful assessment: inspect actual task results\nafter aids/adaptations. A possible conditional licence is not granted permission.\nUse arithmetic_support only for exact computation, not to infer applicability or\nclinical persistence. Do not require a particular HbA1c or specialist document\nunless the applicable supplied clause requires it for the active pathway.\nprerequisites_complete=true only for a fully supported clear/restrictive path;\notherwise false. Mark decisive premises honestly; do not omit adverse evidence.\nNo overall fitness label: return one module record for every requested module.\n\nSCREENED EXPERIMENT CONTRACT: the authoritative guideline evidence is exactly\nthe complete retained passages supplied here, selected previously by this same\nmodel from the frozen original Top10. Do not restore dropped passages or infer\ntheir contents. Selection reasons and reference labels are not provided.\nThe historical proposals are this model's screened and direct judgments in\ncounterbalanced P/Q order. Both are fallible opinions; their text, quotations,\nand citations are NOT evidence. Bind every new claim to the CURRENT supplied\npatient sentences and retained guideline clauses. Do not copy old source slots.\nThe independent audit is newly generated by this same model for this run.\nNo other model's predictions, observations, accuracy or correctness list is used.\n"
+      },
+      {
+        "role": "user",
+        "content": "{\"case_id\":\"CASE-5653E658\",\"assessment_scope\":[\"vision\",\"blackout\"],\"licence_context\":\"commercial\",\"nurse_note\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-5653E658\\nAssessment date: 02 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n1. Vision\\nSymptoms and functional observations:\\n- The driver reports doubled edges around distant signs that remain with the current prism correction.\\n- The ophthalmic examination confirms nonphysiological binocular diplopia near straight-ahead gaze, rather than a transient blur during a loss-of-awareness episode.\\nMeasurements and clinical records:\\n- Current nonphysiological diplopia persists at 14 degrees from central fixation while the prescribed prism lenses are worn.\\n- Corrected acuity is right 6/9 and left 6/12, and binocular horizontal field extent is 180 degrees; the documented diplopia remains present.\\n\\n5. Musculoskeletal / neurological system - blackout history\\nSymptoms and functional observations:\\n- Separate historical collapses involved witnessed loss of consciousness; extensive investigations did not identify a shared mechanism.\\n- The driver recovered orientation between events, but neither event had a reproducible provoking circumstance or confirmed explanation.\\nMeasurements and clinical records:\\n- The documented history contains 2 unexplained losses of consciousness separated by 60 days.\\n- The last unexplained loss of consciousness occurred 36 months before this assessment, with no subsequent event recorded.\\n\",\"requested_top_k\":10,\"retrieved_source_ids\":[\"AFTD2022-EXP-0fe8bf8cdf4b51c6\",\"AFTD2022-EXP-15bc1b265985cecd\",\"AFTD2022-EXP-bbf242d555576d02\",\"AFTD2022-EXP-2332d9548f2abd01\",\"AFTD2022-BLK-COM-006\"],\"evidence_mode\":\"strict_topk\",\"reference_expansion\":[],\"cross_reference_audit\":[],\"guideline_evidence\":[{\"source_slot\":1,\"source_id\":\"AFTD2022-EXP-0fe8bf8cdf4b51c6\",\"source_text\":\"10.2.3. Diplopia\\nPeople suffering from all but minor forms of \\ndiplopia are generally not fit to drive. Any person \\nwho reports or is suspected of experiencing \\ndiplopia within 20 degrees from central fixation \\nshould be referred for assessment by an \\noptometrist or ophthalmologist. For diplopia \\nmanaged with an occluder, a three-month non-\\ndriving period applies in order to re-establish \\ndepth perception.\",\"module\":\"vision\",\"section\":\"10.2.3\",\"pdf_page\":217,\"printed_page\":206,\"text_sha256\":\"6dcadd2f37b0018e89c8643f4667dc37fc1b272c70f0389ecab1fc9a8033cfa2\",\"licence_context\":\"shared\",\"role\":\"retrieved_topk\"},{\"source_slot\":2,\"source_id\":\"AFTD2022-EXP-15bc1b265985cecd\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person is not fit to hold an unconditional \\nlicence or a conditional licence:\\n•\\t if the person experiences any diplopia \\n(other than physiological diplopia) within \\n20 degrees from central fixation.\",\"module\":\"vision\",\"section\":\"10.3\",\"pdf_page\":222,\"printed_page\":211,\"text_sha256\":\"323bd6983ae70667d5998212e9244d3f62917df24ada7fc90d45c1292afceb26\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":3,\"source_id\":\"AFTD2022-EXP-bbf242d555576d02\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\nA person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\nA person is not fit to hold an unconditional \\nlicence:\\n•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\nIf there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n•\\t there have been no further blackouts for \\nat least 5 years.\\nIf there have been two or more blackouts \\nseparated by at least 24 hours, a \\nconditional licence may be considered by \\nthe driver licensing authority subject to at \\nleast annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n•\\t there have been no further blackouts for \\nat least 10 years.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":70,\"printed_page\":59,\"text_sha256\":\"0abb7ccef82cc2e604e88d8b4422dbd0f0e54b234110d880799f5d9375cedc53\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":4,\"source_id\":\"AFTD2022-EXP-2332d9548f2abd01\",\"source_text\":\"1.2.3. Blackouts due to medical \\ncauses not covered in the standards\\nIf the cause of the blackout is determined \\nto be a medical condition not covered in \\nthe standards, then first principles regarding \\nfitness to drive should be applied (refer to \\nPart A section 2. Assessing fitness to drive \\n– general guidance). Considerations include \\nthe likelihood of recurrence of blackout and \\nthe treatability of the condition as well as the \\nnature of the driving task. There should also be \\nan appropriate review period. A more stringent \\napproach should be considered for commercial \\nvehicle drivers.\",\"module\":\"blackout\",\"section\":\"1.2.3\",\"pdf_page\":68,\"printed_page\":57,\"text_sha256\":\"01cca62bbfdceb1171006de5a9572ece8e6a954b1c40f4c662218ab6d8c32398\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":5,\"source_id\":\"AFTD2022-BLK-COM-006\",\"source_text\":\"themselves with the information in this chapter \\nand the tabulated standards before assessing a \\nperson’s fitness to drive. \\nWhere a firm diagnosis has been made, the \\nstandard appropriate to the condition should \\nbe referred to in this publication (refer to Figure \\n6. Management of blackouts and driving). For \\nblackouts due to medical causes not covered \\nin the standard, refer to first principles (refer to \\nPart A section 2. Assessing fitness to drive – \\ngeneral guidance). For blackouts where, after \\ninvestigation, it is not possible to diagnose one \\nof the conditions covered elsewhere in this \\npublication, refer to the table for blackouts of \\nuncertain nature over the page.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":69,\"printed_page\":58,\"text_sha256\":\"d7a6ad8dd8992110bf369465f78225c9783db872080526349c67d7aa07caf574\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"}],\"assessment_as_of\":\"2026-12-02\",\"arithmetic_support\":{\"note_quantities\":[{\"quantity_id\":\"N1\",\"kind\":\"snellen\",\"value_exact\":\"2/3\",\"value_decimal\":0.6666666666666666,\"note_start\":610,\"note_end\":751,\"note_quote\":\"- Corrected acuity is right 6/9 and left 6/12, and binocular horizontal field extent is 180 degrees; the documented diplopia remains present.\",\"literal\":\"6/9\"},{\"quantity_id\":\"N2\",\"kind\":\"snellen\",\"value_exact\":\"1/2\",\"value_decimal\":0.5,\"note_start\":610,\"note_end\":751,\"note_quote\":\"- Corrected acuity is right 6/9 and left 6/12, and binocular horizontal field extent is 180 degrees; the documented diplopia remains present.\",\"literal\":\"6/12\"},{\"quantity_id\":\"N3\",\"kind\":\"blackout_years\",\"value_exact\":\"3\",\"value_decimal\":3.0,\"note_start\":1253,\"note_end\":1375,\"note_quote\":\"- The last unexplained loss of consciousness occurred 36 months before this assessment, with no subsequent event recorded.\",\"original_quantity\":\"36 month\"}],\"guide_quantities\":[{\"quantity_id\":\"G1\",\"kind\":\"blackout_years\",\"value_exact\":\"5\",\"value_decimal\":5.0,\"literal\":\"5\",\"source_slot\":3,\"source_id\":\"AFTD2022-BLK-COM-004\",\"source_text_sha256\":\"0abb7ccef82cc2e604e88d8b4422dbd0f0e54b234110d880799f5d9375cedc53\",\"start\":187,\"end\":195,\"quote\":\"5 \\nyears\"},{\"quantity_id\":\"G2\",\"kind\":\"blackout_years\",\"value_exact\":\"10\",\"value_decimal\":10.0,\"literal\":\"10\",\"source_slot\":3,\"source_id\":\"AFTD2022-BLK-COM-004\",\"source_text_sha256\":\"0abb7ccef82cc2e604e88d8b4422dbd0f0e54b234110d880799f5d9375cedc53\",\"start\":279,\"end\":287,\"quote\":\"10 years\"}],\"comparisons\":[{\"note_quantity_id\":\"N3\",\"guide_quantity_id\":\"G1\",\"observed_lt\":true,\"observed_eq\":false,\"observed_gt\":false},{\"note_quantity_id\":\"N3\",\"guide_quantity_id\":\"G2\",\"observed_lt\":true,\"observed_eq\":false,\"observed_gt\":false}],\"policy\":\"Exact arithmetic on bounded source literals only. Not a licensing decision or proof of clinical applicability, persistence, current subject, completed assessment, or timing. Verify context in the complete originals. For Snellen compare the fractions, not denominators; equal is not strictly worse. Unknown interval comparisons remain null.\"},\"patient_paragraphs\":[{\"paragraph\":1,\"start\":0,\"end\":134,\"text\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-5653E658\\nAssessment date: 02 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n\"},{\"paragraph\":2,\"start\":134,\"end\":753,\"text\":\"1. Vision\\nSymptoms and functional observations:\\n- The driver reports doubled edges around distant signs that remain with the current prism correction.\\n- The ophthalmic examination confirms nonphysiological binocular diplopia near straight-ahead gaze, rather than a transient blur during a loss-of-awareness episode.\\nMeasurements and clinical records:\\n- Current nonphysiological diplopia persists at 14 degrees from central fixation while the prescribed prism lenses are worn.\\n- Corrected acuity is right 6/9 and left 6/12, and binocular horizontal field extent is 180 degrees; the documented diplopia remains present.\\n\\n\"},{\"paragraph\":3,\"start\":753,\"end\":1376,\"text\":\"5. Musculoskeletal / neurological system - blackout history\\nSymptoms and functional observations:\\n- Separate historical collapses involved witnessed loss of consciousness; extensive investigations did not identify a shared mechanism.\\n- The driver recovered orientation between events, but neither event had a reproducible provoking circumstance or confirmed explanation.\\nMeasurements and clinical records:\\n- The documented history contains 2 unexplained losses of consciousness separated by 60 days.\\n- The last unexplained loss of consciousness occurred 36 months before this assessment, with no subsequent event recorded.\\n\"}],\"patient_sentences\":[{\"sentence\":1,\"start\":0,\"end\":27,\"text\":\"CLINICAL ASSESSMENT RECORD\\n\"},{\"sentence\":2,\"start\":27,\"end\":52,\"text\":\"Record ID: CASE-5653E658\\n\"},{\"sentence\":3,\"start\":52,\"end\":86,\"text\":\"Assessment date: 02 December 2026\\n\"},{\"sentence\":4,\"start\":86,\"end\":134,\"text\":\"Assessment standard: Commercial vehicle driver\\n\\n\"},{\"sentence\":5,\"start\":134,\"end\":137,\"text\":\"1. \"},{\"sentence\":6,\"start\":137,\"end\":144,\"text\":\"Vision\\n\"},{\"sentence\":7,\"start\":144,\"end\":182,\"text\":\"Symptoms and functional observations:\\n\"},{\"sentence\":8,\"start\":182,\"end\":285,\"text\":\"- The driver reports doubled edges around distant signs that remain with the current prism correction.\\n\"},{\"sentence\":9,\"start\":285,\"end\":450,\"text\":\"- The ophthalmic examination confirms nonphysiological binocular diplopia near straight-ahead gaze, rather than a transient blur during a loss-of-awareness episode.\\n\"},{\"sentence\":10,\"start\":450,\"end\":485,\"text\":\"Measurements and clinical records:\\n\"},{\"sentence\":11,\"start\":485,\"end\":610,\"text\":\"- Current nonphysiological diplopia persists at 14 degrees from central fixation while the prescribed prism lenses are worn.\\n\"},{\"sentence\":12,\"start\":610,\"end\":753,\"text\":\"- Corrected acuity is right 6/9 and left 6/12, and binocular horizontal field extent is 180 degrees; the documented diplopia remains present.\\n\\n\"},{\"sentence\":13,\"start\":753,\"end\":756,\"text\":\"5. \"},{\"sentence\":14,\"start\":756,\"end\":813,\"text\":\"Musculoskeletal / neurological system - blackout history\\n\"},{\"sentence\":15,\"start\":813,\"end\":851,\"text\":\"Symptoms and functional observations:\\n\"},{\"sentence\":16,\"start\":851,\"end\":987,\"text\":\"- Separate historical collapses involved witnessed loss of consciousness; extensive investigations did not identify a shared mechanism.\\n\"},{\"sentence\":17,\"start\":987,\"end\":1124,\"text\":\"- The driver recovered orientation between events, but neither event had a reproducible provoking circumstance or confirmed explanation.\\n\"},{\"sentence\":18,\"start\":1124,\"end\":1159,\"text\":\"Measurements and clinical records:\\n\"},{\"sentence\":19,\"start\":1159,\"end\":1253,\"text\":\"- The documented history contains 2 unexplained losses of consciousness separated by 60 days.\\n\"},{\"sentence\":20,\"start\":1253,\"end\":1376,\"text\":\"- The last unexplained loss of consciousness occurred 36 months before this assessment, with no subsequent event recorded.\\n\"}],\"guideline_clauses\":[{\"clause\":1,\"source_slot\":1,\"module\":\"vision\",\"start\":0,\"end\":8,\"text\":\"10.2.3. \"},{\"clause\":2,\"source_slot\":1,\"module\":\"vision\",\"start\":8,\"end\":104,\"text\":\"Diplopia\\nPeople suffering from all but minor forms of \\ndiplopia are generally not fit to drive. \"},{\"clause\":3,\"source_slot\":1,\"module\":\"vision\",\"start\":104,\"end\":284,\"text\":\"Any person \\nwho reports or is suspected of experiencing \\ndiplopia within 20 degrees from central fixation \\nshould be referred for assessment by an \\noptometrist or ophthalmologist. \"},{\"clause\":4,\"source_slot\":1,\"module\":\"vision\",\"start\":284,\"end\":409,\"text\":\"For diplopia \\nmanaged with an occluder, a three-month non-\\ndriving period applies in order to re-establish \\ndepth perception.\"},{\"clause\":5,\"source_slot\":2,\"module\":\"vision\",\"start\":0,\"end\":237,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person is not fit to hold an unconditional \\nlicence or a conditional licence:\\n\"},{\"clause\":6,\"source_slot\":2,\"module\":\"vision\",\"start\":237,\"end\":357,\"text\":\"•\\t if the person experiences any diplopia \\n(other than physiological diplopia) within \\n20 degrees from central fixation.\"},{\"clause\":7,\"source_slot\":3,\"module\":\"blackout\",\"start\":0,\"end\":249,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\n\"},{\"clause\":8,\"source_slot\":3,\"module\":\"blackout\",\"start\":249,\"end\":377,\"text\":\"A person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\n\"},{\"clause\":9,\"source_slot\":3,\"module\":\"blackout\",\"start\":377,\"end\":432,\"text\":\"A person is not fit to hold an unconditional \\nlicence:\\n\"},{\"clause\":10,\"source_slot\":3,\"module\":\"blackout\",\"start\":432,\"end\":544,\"text\":\"•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\n\"},{\"clause\":11,\"source_slot\":3,\"module\":\"blackout\",\"start\":544,\"end\":863,\"text\":\"If there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n\"},{\"clause\":12,\"source_slot\":3,\"module\":\"blackout\",\"start\":863,\"end\":926,\"text\":\"•\\t there have been no further blackouts for \\nat least 5 years.\\n\"},{\"clause\":13,\"source_slot\":3,\"module\":\"blackout\",\"start\":926,\"end\":1231,\"text\":\"If there have been two or more blackouts \\nseparated by at least 24 hours, a \\nconditional licence may be considered by \\nthe driver licensing authority subject to at \\nleast annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n\"},{\"clause\":14,\"source_slot\":3,\"module\":\"blackout\",\"start\":1231,\"end\":1294,\"text\":\"•\\t there have been no further blackouts for \\nat least 10 years.\"},{\"clause\":15,\"source_slot\":4,\"module\":\"blackout\",\"start\":0,\"end\":7,\"text\":\"1.2.3. \"},{\"clause\":16,\"source_slot\":4,\"module\":\"blackout\",\"start\":7,\"end\":267,\"text\":\"Blackouts due to medical \\ncauses not covered in the standards\\nIf the cause of the blackout is determined \\nto be a medical condition not covered in \\nthe standards, then first principles regarding \\nfitness to drive should be applied (refer to \\nPart A section 2. \"},{\"clause\":17,\"source_slot\":4,\"module\":\"blackout\",\"start\":267,\"end\":316,\"text\":\"Assessing fitness to drive \\n– general guidance). \"},{\"clause\":18,\"source_slot\":4,\"module\":\"blackout\",\"start\":316,\"end\":464,\"text\":\"Considerations include \\nthe likelihood of recurrence of blackout and \\nthe treatability of the condition as well as the \\nnature of the driving task. \"},{\"clause\":19,\"source_slot\":4,\"module\":\"blackout\",\"start\":464,\"end\":516,\"text\":\"There should also be \\nan appropriate review period. \"},{\"clause\":20,\"source_slot\":4,\"module\":\"blackout\",\"start\":516,\"end\":596,\"text\":\"A more stringent \\napproach should be considered for commercial \\nvehicle drivers.\"},{\"clause\":21,\"source_slot\":5,\"module\":\"blackout\",\"start\":0,\"end\":125,\"text\":\"themselves with the information in this chapter \\nand the tabulated standards before assessing a \\nperson’s fitness to drive. \\n\"},{\"clause\":22,\"source_slot\":5,\"module\":\"blackout\",\"start\":125,\"end\":270,\"text\":\"Where a firm diagnosis has been made, the \\nstandard appropriate to the condition should \\nbe referred to in this publication (refer to Figure \\n6. \"},{\"clause\":23,\"source_slot\":5,\"module\":\"blackout\",\"start\":270,\"end\":308,\"text\":\"Management of blackouts and driving). \"},{\"clause\":24,\"source_slot\":5,\"module\":\"blackout\",\"start\":308,\"end\":430,\"text\":\"For \\nblackouts due to medical causes not covered \\nin the standard, refer to first principles (refer to \\nPart A section 2. \"},{\"clause\":25,\"source_slot\":5,\"module\":\"blackout\",\"start\":430,\"end\":479,\"text\":\"Assessing fitness to drive – \\ngeneral guidance). \"},{\"clause\":26,\"source_slot\":5,\"module\":\"blackout\",\"start\":479,\"end\":684,\"text\":\"For blackouts where, after \\ninvestigation, it is not possible to diagnose one \\nof the conditions covered elsewhere in this \\npublication, refer to the table for blackouts of \\nuncertain nature over the page.\"}]}"
+      }
+    ],
+    "options": {
+      "num_ctx": 36864,
+      "temperature": 0,
+      "seed": 0,
+      "num_predict": 3072
+    }
+  },
+  "payload_sha256": "aab5ce95bfb23d2ef752c745a587e0e648433940a08ca68bfc88d99e4f9d7ad8",
+  "model_digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+  "replay_errors": [],
+  "result": {
+    "modules": [
+      {
+        "module": "vision",
+        "applicable": true,
+        "finding": "unconditional_satisfied",
+        "prerequisites_complete": false,
+        "premises": [
+          {
+            "patient_sentence": 12,
+            "other_patient_sentence": 0,
+            "guideline_clause": 6,
+            "state": "supported",
+            "role": "exception",
+            "decisive": true,
+            "statement": "The patient has nonphysiological binocular diplopia within 14 degrees from central fixation (Sentence 12), which satisfies the unconditional exclusion in Clause 6 for any diplopia (other than physiological) within 20 degrees from central fixation.",
+            "patient_quote": "- Corrected acuity is right 6/9 and left 6/12, and binocular horizontal field extent is 180 degrees; the documented diplopia remains present.\n\n",
+            "patient_span": {
+              "start": 610,
+              "end": 753
+            },
+            "other_patient_quote": "",
+            "guideline_quote": "•\t if the person experiences any diplopia \n(other than physiological diplopia) within \n20 degrees from central fixation.",
+            "guideline_span": {
+              "start": 237,
+              "end": 357
+            },
+            "source_slot": 2,
+            "source_id": "AFTD2022-EXP-15bc1b265985cecd"
+          }
+        ],
+        "reason": "The patient exhibits nonphysiological binocular diplopia at 14 degrees from fixation. This falls strictly within the 20-degree threshold defined in Clause 6 ('within 20 degrees from central fixation'). The condition is explicitly 'nonphysiological' per Sentence 9 and 12, matching the exclusion criteria in Clause 6 ('other than physiological diplopia'). Therefore, the unconditional path to unfitness is established. No"
+      },
+      {
+        "module": "blackout",
+        "applicable": true,
+        "finding": "temporary_restriction",
+        "prerequisites_complete": false,
+        "premises": [
+          {
+            "patient_sentence": 19,
+            "other_patient_sentence": 0,
+            "guideline_clause": 8,
+            "state": "supported",
+            "role": "exception",
+            "decisive": true,
+            "statement": "The patient has experienced two unexplained losses of consciousness separated by 60 days (Sentence 19). This satisfies the condition in Clause 8 for 'two or more blackouts... separated by a 24-hour period' (60 > 24), triggering the restriction: 'A person is [f",
+            "patient_quote": "- The documented history contains 2 unexplained losses of consciousness separated by 60 days.\n",
+            "patient_span": {
+              "start": 1159,
+              "end": 1253
+            },
+            "other_patient_quote": "",
+            "guideline_quote": "A person should not drive for 10 years \nfollowing two or more blackouts of \nundetermined nature separated by a 24-\nhour period.\n",
+            "guideline_span": {
+              "start": 249,
+              "end": 377
+            },
+            "source_slot": 3,
+            "source_id": "AFTD2022-EXP-bbf242d555576d02"
+          },
+          {
+            "patient_sentence": 20,
+            "other_patient_sentence": 0,
+            "guideline_clause": 8,
+            "state": "supported",
+            "role": "exception",
+            "decisive": false,
+            "statement": "The last blackout occurred 36 months (3 years) prior to assessment (Sentence 20). Clause 8 requires 'no further blackouts for at least 10 years' to consider a conditional licence. Since 3 years < 10 years, the prerequisite for lifting the restriction is not",
+            "patient_quote": "- The last unexplained loss of consciousness occurred 36 months before this assessment, with no subsequent event recorded.\n",
+            "patient_span": {
+              "start": 1253,
+              "end": 1376
+            },
+            "other_patient_quote": "",
+            "guideline_quote": "A person should not drive for 10 years \nfollowing two or more blackouts of \nundetermined nature separated by a 24-\nhour period.\n",
+            "guideline_span": {
+              "start": 249,
+              "end": 377
+            },
+            "source_slot": 3,
+            "source_id": "AFTD2022-EXP-bbf242d555576d02"
+          }
+        ],
+        "reason": "The patient has two unexplained blackouts separated by 60 days (Sentence 19), which meets the definition in Clause 8 ('two or more blackouts... separated by a 24-hour period'). The last event was 3 years ago (Sentence 20). Clause 8 mandates a 10-year wait for conditional licence consideration. Since 3 years < 10 years, the current status is a temporary restriction where driving is not permitted until the 10-year mark"
+      }
+    ],
+    "mechanical_flags": [],
+    "policy": "Bound model observations, not reference answers or clinically certified facts"
+  }
+}

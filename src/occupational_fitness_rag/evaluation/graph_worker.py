@@ -156,7 +156,11 @@ async def light_engine(work, units, config):
     mapping = {}
     for chunk_id, chunk in chunks.items():
         sid = chunk["full_doc_id"]
-        if sid not in expected or chunk["file_path"] != sid or chunk["content"] not in expected[sid]:
+        if (
+            sid not in expected
+            or chunk["file_path"] != sid
+            or chunk["content"] not in expected[sid]
+        ):
             raise ValueError("LightRAG chunk is not mapped to an exact original")
         mapping[chunk_id] = {"source_ids": [sid], "text_sha256": fingerprint(chunk["content"])}
     if {sid for row in mapping.values() for sid in row["source_ids"]} != set(expected):
@@ -185,8 +189,11 @@ async def light_engine(work, units, config):
                 raise ValueError("LightRAG returned content outside its original document")
             if sid not in ids:
                 ids.append(sid)
-        return ids[:k], {"chunk_count": len(chunks), "metadata": data.get("metadata", {}),
-                         "original_chunk_records": chunks}
+        return ids[:k], {
+            "chunk_count": len(chunks),
+            "metadata": data.get("metadata", {}),
+            "original_chunk_records": chunks,
+        }
 
     query.close = rag.finalize_storages
     return query
@@ -307,7 +314,11 @@ async def microsoft_engine(work, units, config):
         if key in by_short or sid not in allowed or not row.text or row.text not in originals[sid]:
             raise ValueError("GraphRAG text-unit identity or original mapping differs")
         by_short[key] = [sid]
-        mapping[key] = {"source_ids": [sid], "text_sha256": fingerprint(row.text), "text_unit_id": row.id}
+        mapping[key] = {
+            "source_ids": [sid],
+            "text_sha256": fingerprint(row.text),
+            "text_unit_id": row.id,
+        }
     if {sid for values in by_short.values() for sid in values} != allowed:
         raise ValueError("GraphRAG omitted original-source mappings")
     save(work / "source_mapping.json", mapping)
@@ -325,8 +336,10 @@ async def microsoft_engine(work, units, config):
         ids = map_original_sources(
             [] if sources is None else sources.to_dict("records"), by_short, allowed, k
         )
-        return ids, {"text_units": 0 if sources is None else len(sources),
-                     "original_short_ids": [] if sources is None else sources["id"].astype(str).tolist()}
+        return ids, {
+            "text_units": 0 if sources is None else len(sources),
+            "original_short_ids": [] if sources is None else sources["id"].astype(str).tolist(),
+        }
 
     return query
 
@@ -337,8 +350,10 @@ async def run(args):
     if urlparse(config["endpoint"]).hostname not in {"127.0.0.1", "localhost", "::1"}:
         raise ValueError("Only loopback inference is allowed")
     strict = "request_identity" in request
-    corpus = verify_request(request, args.method) if strict else json.loads(
-        Path(request["corpus"]).read_text(encoding="utf-8")
+    corpus = (
+        verify_request(request, args.method)
+        if strict
+        else json.loads(Path(request["corpus"]).read_text(encoding="utf-8"))
     )
     if strict:
         verify_runtime(config)
@@ -349,9 +364,9 @@ async def run(args):
             if file_hash(cache / name) != expected:
                 raise ValueError("Tokenizer vocabulary differs from its official hash")
         os.environ["TIKTOKEN_CACHE_DIR"] = str(cache)
-        if request["worker_sha256"] != file_hash(__file__) or request["contract_sha256"] != file_hash(
-            Path(__file__).with_name("graph_contract.py")
-        ):
+        if request["worker_sha256"] != file_hash(__file__) or request[
+            "contract_sha256"
+        ] != file_hash(Path(__file__).with_name("graph_contract.py")):
             raise ValueError("Frozen graph worker source changed")
         config = {**config, "endpoint": config["audit_endpoint"]}
     work = Path(request["workspace"]).resolve()
@@ -359,22 +374,31 @@ async def run(args):
     output = Path(args.response)
     rows = json.loads(output.read_bytes()) if strict and output.exists() else []
     if strict:
-        done = validate_records(rows, request["queries"], args.method, corpus["units"], request["experiment_identity"])
+        done = validate_records(
+            rows, request["queries"], args.method, corpus["units"], request["experiment_identity"]
+        )
     else:
         done = set()
 
     def record(q, **values):
-        extra = {} if not strict else {
-            "method": args.method, "experiment_identity": request["experiment_identity"],
-            "query_sha256": q["query_audit"]["query_sha256"],
-        }
+        extra = (
+            {}
+            if not strict
+            else {
+                "method": args.method,
+                "experiment_identity": request["experiment_identity"],
+                "query_sha256": q["query_audit"]["query_sha256"],
+            }
+        )
         return dict(q, **extra, **values)
 
     for module in sorted({q["module"] for q in request["queries"]}):
         directory = work / module
         directory.mkdir(exist_ok=True)
         units = [u for u in corpus["units"] if u["module"] == module]
-        queries = [q for q in request["queries"] if q["module"] == module and q["query_id"] not in done]
+        queries = [
+            q for q in request["queries"] if q["module"] == module and q["query_id"] not in done
+        ]
         if not queries:
             continue
         contract = request.get("index_contracts", {}).get(module)
@@ -404,7 +428,8 @@ async def run(args):
                     index = verify_index(directory, args.method, contract)
                 else:
                     index = {
-                        "contract": contract, "contract_sha256": fingerprint(contract),
+                        "contract": contract,
+                        "contract_sha256": fingerprint(contract),
                         "storage_sha256": storage_files(directory, args.method),
                         "source_mapping_sha256": file_hash(directory / "source_mapping.json"),
                         "completion_sha256": file_hash(directory / "index_complete.json"),
@@ -416,7 +441,9 @@ async def run(args):
                     verify_index(directory, args.method, contract)
         except Exception as exc:
             rows.extend(
-                record(q, status="index_failed", error=f"{type(exc).__name__}: {exc}", source_ids=[])
+                record(
+                    q, status="index_failed", error=f"{type(exc).__name__}: {exc}", source_ids=[]
+                )
                 for q in queries
             )
             save(output, rows)
@@ -424,8 +451,15 @@ async def run(args):
         for q in queries:
             started = perf_counter()
             try:
-                save(work / "phase.json", {"stage": "retrieval", "method": args.method,
-                                          "module": module, "query_id": q["query_id"]})
+                save(
+                    work / "phase.json",
+                    {
+                        "stage": "retrieval",
+                        "method": args.method,
+                        "module": module,
+                        "query_id": q["query_id"],
+                    },
+                )
                 if strict:
                     verify_runtime(request["config"])
                     verify_index(directory, args.method, contract)
@@ -439,7 +473,11 @@ async def run(args):
                         source_ids=ids,
                         retrieval_audit=audit,
                         retrieval_seconds=perf_counter() - started,
-                        **({"index_identity": index["contract_sha256"]} if strict else {"index": index}),
+                        **(
+                            {"index_identity": index["contract_sha256"]}
+                            if strict
+                            else {"index": index}
+                        ),
                     )
                 )
             except Exception as exc:
@@ -452,15 +490,18 @@ async def run(args):
                     )
                 )
             save(output, rows)
-            print(f"{args.method}/{module}: {len(rows)}/{len(request['queries'])} recorded", flush=True)
+            print(
+                f"{args.method}/{module}: {len(rows)}/{len(request['queries'])} recorded",
+                flush=True,
+            )
         if engine is not None and hasattr(engine, "close"):
             await engine.close()
         if strict:
             verify_index(directory, args.method, contract)
     if strict:
-        if validate_records(rows, request["queries"], args.method, corpus["units"], request["experiment_identity"]) != {
-            q["query_id"] for q in request["queries"]
-        }:
+        if validate_records(
+            rows, request["queries"], args.method, corpus["units"], request["experiment_identity"]
+        ) != {q["query_id"] for q in request["queries"]}:
             raise ValueError("Incomplete graph query inventory")
 
 

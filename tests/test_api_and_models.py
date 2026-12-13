@@ -153,7 +153,9 @@ def test_existing_synthetic_case_can_run_through_experiment_endpoint():
     payload = response.json()
     assert payload["case_id"] == "SYN-EXT-008"
     assert payload["module"] == "all"
-    assert payload["rag_execution"]["invoked"] is True
+    assert payload["rag_execution"]["invoked"] is False
+    assert payload["rag_execution"]["backend"] == "source_catalogue"
+    assert payload["rag_execution"]["ranking_calls"] == 0
     assert payload["rag_execution"]["evidence_item_count"] > 0
     assert payload["expected_red_flag_classification"] is None
     assert payload["matches_expected_classification"] is None

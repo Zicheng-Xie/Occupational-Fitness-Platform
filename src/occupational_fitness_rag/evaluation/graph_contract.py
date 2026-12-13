@@ -10,8 +10,11 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 
 def fingerprint(value):
-    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
-                                     separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+    return hashlib.sha256(
+        json.dumps(
+            value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        ).encode()
+    ).hexdigest()
 
 
 def file_hash(path):
@@ -31,8 +34,10 @@ def verify_runtime(config):
     models = {m["name"]: m["digest"] for m in local_get(endpoint, "/api/tags")["models"]}
     if version != config["expected_runtime_version"]:
         raise ValueError("Graph worker runtime version drift")
-    for key, pin in (("graph_model", "graph_model_digest"),
-                     ("embedding_model", "embedding_model_digest")):
+    for key, pin in (
+        ("graph_model", "graph_model_digest"),
+        ("embedding_model", "embedding_model_digest"),
+    ):
         if models.get(config[key]) != config[pin]:
             raise ValueError("Graph worker model weight drift: " + config[key])
 
@@ -42,10 +47,12 @@ def verify_request(request, method):
     if request["request_identity"] != expected or request["method"] != method:
         raise ValueError("Graph request identity or method differs")
     corpus = json.loads(Path(request["corpus"]).read_bytes())
-    if (file_hash(request["corpus"]) != request["corpus_file_sha256"]
-            or corpus["corpus_sha256"] != request["corpus_sha256"]
-            or fingerprint({k: v for k, v in corpus.items() if k != "corpus_sha256"})
-            != corpus["corpus_sha256"]):
+    if (
+        file_hash(request["corpus"]) != request["corpus_file_sha256"]
+        or corpus["corpus_sha256"] != request["corpus_sha256"]
+        or fingerprint({k: v for k, v in corpus.items() if k != "corpus_sha256"})
+        != corpus["corpus_sha256"]
+    ):
         raise ValueError("Graph corpus identity differs")
     queries = request["queries"]
     if not queries or len({q["query_id"] for q in queries}) != len(queries):
@@ -57,11 +64,12 @@ def verify_request(request, method):
         if unit["licence_context"] not in {"commercial", "shared"}:
             raise ValueError("Private-only original entered a commercial index")
     for q in queries:
-        if (q["corpus_sha256"] != corpus["corpus_sha256"]
-                or q["licence_context"] != "commercial"
-                or hashlib.sha256(q["query"].encode()).hexdigest()
-                != q["query_audit"]["query_sha256"]
-                or fingerprint({k: v for k, v in q.items() if k != "query_id"}) != q["query_id"]):
+        if (
+            q["corpus_sha256"] != corpus["corpus_sha256"]
+            or q["licence_context"] != "commercial"
+            or hashlib.sha256(q["query"].encode()).hexdigest() != q["query_audit"]["query_sha256"]
+            or fingerprint({k: v for k, v in q.items() if k != "query_id"}) != q["query_id"]
+        ):
             raise ValueError("Frozen graph query differs")
     return corpus
 
@@ -71,12 +79,20 @@ def storage_files(work, method):
     work = Path(work)
     if method == "lightrag":
         directory = work / work.name
-        files = [p for p in directory.glob("*") if p.is_file()
-                 and p.name != "kv_store_llm_response_cache.json"
-                 and (p.name.startswith(("kv_store_", "vdb_")) or p.suffix == ".graphml")]
+        files = [
+            p
+            for p in directory.glob("*")
+            if p.is_file()
+            and p.name != "kv_store_llm_response_cache.json"
+            and (p.name.startswith(("kv_store_", "vdb_")) or p.suffix == ".graphml")
+        ]
     else:
-        files = [p for name in ("output", "lancedb") for p in (work / name).rglob("*")
-                 if p.is_file() and p.suffix not in {".log", ".lock"}]
+        files = [
+            p
+            for name in ("output", "lancedb")
+            for p in (work / name).rglob("*")
+            if p.is_file() and p.suffix not in {".log", ".lock"}
+        ]
         files += [work / "settings.json"] if (work / "settings.json").exists() else []
     return {p.relative_to(work).as_posix(): file_hash(p) for p in sorted(files)}
 

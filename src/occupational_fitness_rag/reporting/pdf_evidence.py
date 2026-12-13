@@ -198,9 +198,12 @@ def highlighted_pdf(path, source, unit, note, checks=(), reference=None):
         span = check["guideline_span"]
         start, end = span["start"], span["end"]
         quote = text[start:end]
-        if (0 <= start < end <= len(text) and (start, end) not in seen
-                and quote == check["guideline_quote"]
-                and sum(len(item["text"]) for item in exact) + len(quote) <= MAX_CHARACTERS):
+        if (
+            0 <= start < end <= len(text)
+            and (start, end) not in seen
+            and quote == check["guideline_quote"]
+            and sum(len(item["text"]) for item in exact) + len(quote) <= MAX_CHARACTERS
+        ):
             exact.append({**span, "text": quote})
             seen.add((start, end))
         if len(exact) == MAX_EXCERPTS:

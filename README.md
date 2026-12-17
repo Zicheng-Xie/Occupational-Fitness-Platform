@@ -88,6 +88,46 @@ Preparation and inference reject reference/gold files and scored reports, with a
 
 ## Evaluation
 
+### Latest research progress · 17 December 2026
+
+The latest work separates **complete 100-case results**, **paused partial runs**, and **offline cost estimates**. No experiment was resumed by this repository synchronization.
+
+| Experiment | Cohort / coverage | Reference agreement | Retrieval-to-final timing |
+|:---|:---|---:|:---|
+| Qwen3.6 27B Q8 · original D2 | Original 100 · complete | **95/100** | **≥18m41s/case**, historical accumulated stages including earlier D trials |
+| Qwen3.6 27B Q8 · full-text deduplicated D2 | Original 100 · complete | **94/100** | **≥13m45s/case**, recorded retrieval plus required historical facts/M1/A and fresh D2 |
+| Qwen3.5 9B Q4 · screened + D2 | New 14 December 100 · complete | **79/100** | **4m29s/case**, recorded retrieval plus both proposals, screening and D2 |
+| Qwen3.6 27B Q8 · audit-first + 4B grounded facts | Original 100 · **paused at 62/100** | **Not scored** | Completed 62 only: mean **7m19s**, p90 **13m23s**, max **15m53s**; **20/62 exceed 10 min** |
+| Qwen3.6 27B Q8 · shared-prefix full pipeline | New 14 December 100 · **paused at 9/100** | **Not scored** | Partial stage records retained; no complete 100-case latency claim |
+
+**Timing scope matters.** The earlier 6m51s figure for the 94% run measured D2 only; 11m47s for the 95% run accumulated D/D2 work. The table above adds recorded retrieval and required upstream dependencies. Old-cohort retrieval contributes at least 18.1s/case; new-cohort retrieval contributes 15.9s/case. Historical totals are recorded-stage sums, not one continuous fresh-run wall-clock measurement; unrecorded local retrieval overhead makes the old totals lower bounds. Only the new audit-first runner measures each case continuously from fresh retrieval to its final result, including model loading/switching and all retries. The 62-case timing sample does **not** establish full 100 accuracy or that every case finishes within 10 min.
+
+The new runner uses **fresh per-case PageIndex/RRF/Literal-facet retrieval**, 4B source-grounded fact proposals and deterministic quote/type/temporal checks, followed by 27B independent auditing. Source-supported cases may finish before M1/A; unresolved cases generate fresh M1/A proposals and a shorter P/Q resolution. Comparison indices are derived programmatically from settled source-bound claims; uncertainty and source-binding checks remain in place. Complete case text and original Top10 evidence are preserved. No prior case retrievals, facts or predictions are reused. Both paused runs retain their own pause markers; continuation requires an explicit instruction.
+
+- [Latest run protocol](ccfa-workfiles/experiments/latency-under-ten-minutes/RUN_PROTOCOL.md) · [Paused 62-case timing snapshot](outputs/experiments/aftd100_fast_cascade_20261217/partial_summary.json) · [Raw run manifest and records](outputs/experiments/aftd100_fast_cascade_20261217/manifest.json).
+- [Latency analysis and offline routing replay](ccfa-workfiles/experiments/latency-under-ten-minutes/README.md). The 93/100 and estimated 9m54s candidate is **a replay of saved development outputs, not a newly executed 100-case result**.
+- [Full 100 dashboard and timing definitions](docs/experiment_observatory_20261216.md) · [New 100 Qwen3.5 experiment](docs/fresh100_q35_screened_d2_20261214.md) · [Pause/timing audit](docs/fresh100_pause_and_timing_audit_20261217.md).
+- [17 December byte-pinned research sources](outputs/reproducibility/local_research_20261217/manifest.json) · [Synchronization validation](docs/sync_validation_20261217.md).
+
+To inspect progress locally without starting model inference:
+
+```bash
+python -m tools.serve_aftd100_progress --port 8786
+# Complete 100-case comparison: http://127.0.0.1:8786/
+# Separate audit-first progress: http://127.0.0.1:8786/fast-cascade100
+```
+
+The complete-experiment matrix excludes small pilots and incomplete runs, groups each model with Top10-direct / Top10-screened / Top5-direct, orders stages by recorded Beijing time, and uses retrieval-to-final totals and means in both HTML and CSV. Partial progress has a separate view. After 100 terminal records, an independent process scores the run and reports accuracy, mean/p50/p90/max latency, per-domain-count timings and over 10 min counts. **No 62-case or 9-case accuracy has been computed.**
+
+For the exact local research source versions corresponding to the recorded hashes, materialize a separate copy before attempting reproduction:
+
+```bash
+python tools/materialize_research_snapshot.py ../occupational-research-20261217 \
+  --snapshot outputs/reproducibility/local_research_20261217
+```
+
+This preserves the integrated production workspace on `main` alongside byte-pinned research implementations. Materialization does not start inference or remove pause markers.
+
 ### Protocol · same-cohort paired comparison
 
 | Property | Recorded setting |

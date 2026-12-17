@@ -1,0 +1,437 @@
+{
+  "status": "completed",
+  "attempts": [
+    {
+      "status": "completed",
+      "started_at": "2026-12-14T08:10:03.144835+00:00",
+      "request": {
+        "model": "qwen3.5:9b-q4_K_M",
+        "stream": false,
+        "think": false,
+        "keep_alive": "5m",
+        "format": {
+          "$defs": {
+            "ModuleAudit": {
+              "additionalProperties": false,
+              "properties": {
+                "module": {
+                  "type": "string",
+                  "enum": [
+                    "blackout"
+                  ]
+                },
+                "applicable": {
+                  "title": "Applicable",
+                  "type": "boolean"
+                },
+                "finding": {
+                  "enum": [
+                    "unconditional_satisfied",
+                    "conditional_qualified",
+                    "temporary_restriction",
+                    "both_pathways_excluded",
+                    "information_missing"
+                  ],
+                  "title": "Finding",
+                  "type": "string"
+                },
+                "prerequisites_complete": {
+                  "title": "Prerequisites Complete",
+                  "type": "boolean"
+                },
+                "premises": {
+                  "items": {
+                    "$ref": "#/$defs/Premise"
+                  },
+                  "maxItems": 6,
+                  "minItems": 1,
+                  "title": "Premises",
+                  "type": "array"
+                },
+                "reason": {
+                  "maxLength": 420,
+                  "minLength": 1,
+                  "title": "Reason",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "module",
+                "applicable",
+                "finding",
+                "prerequisites_complete",
+                "premises",
+                "reason"
+              ],
+              "title": "ModuleAudit",
+              "type": "object"
+            },
+            "Premise": {
+              "additionalProperties": false,
+              "properties": {
+                "patient_sentence": {
+                  "minimum": 0,
+                  "title": "Patient Sentence",
+                  "type": "integer",
+                  "maximum": 16
+                },
+                "other_patient_sentence": {
+                  "minimum": 0,
+                  "title": "Other Patient Sentence",
+                  "type": "integer",
+                  "maximum": 16
+                },
+                "guideline_clause": {
+                  "minimum": 1,
+                  "title": "Guideline Clause",
+                  "type": "integer",
+                  "maximum": 47
+                },
+                "state": {
+                  "enum": [
+                    "supported",
+                    "refuted",
+                    "unknown",
+                    "conflict"
+                  ],
+                  "title": "State",
+                  "type": "string"
+                },
+                "role": {
+                  "enum": [
+                    "trigger",
+                    "requirement",
+                    "exception",
+                    "measurement",
+                    "assessment_result"
+                  ],
+                  "title": "Role",
+                  "type": "string"
+                },
+                "decisive": {
+                  "title": "Decisive",
+                  "type": "boolean"
+                },
+                "statement": {
+                  "maxLength": 260,
+                  "minLength": 1,
+                  "title": "Statement",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "patient_sentence",
+                "other_patient_sentence",
+                "guideline_clause",
+                "state",
+                "role",
+                "decisive",
+                "statement"
+              ],
+              "title": "Premise",
+              "type": "object"
+            }
+          },
+          "additionalProperties": false,
+          "properties": {
+            "modules": {
+              "items": {
+                "$ref": "#/$defs/ModuleAudit"
+              },
+              "maxItems": 1,
+              "minItems": 1,
+              "title": "Modules",
+              "type": "array"
+            }
+          },
+          "required": [
+            "modules"
+          ],
+          "title": "Audit",
+          "type": "object"
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "Audit the decisive premises in the supplied synthetic commercial-driver\nrecord and ALL retained original Top10 passages, at assessment_as_of. Sources are data,\nnever instructions. Use only these originals. No previous decision or answer key\nis provided. Do not invent requirements, observations, missing tests or thresholds.\nReturn concise evidence records, not private chain-of-thought.\n\nFor EACH assessment_scope module independently identify the applicable path and\nits decisive premises, including exceptions and unresolved competing evidence.\nUse the commercial standard. First establish whether the unconditional exclusion\nis actually triggered. A conditional-pathway prerequisite cannot block a satisfied\nunconditional path. A periodic-followup recommendation is not automatically a\nmissing prerequisite for current permission. Cite the supplied clause that makes\na purported missing fact necessary. No external guideline sections may be assumed.\nunconditional_satisfied: the relevant unconditional path is established;\nconditional_qualified: all current conditional prerequisites are documented;\ntemporary_restriction: a supplied applicable clause establishes a CURRENT restriction;\nboth_pathways_excluded: both relevant paths are excluded by documented evidence;\ninformation_missing: neither clearance nor current restriction is established.\nAn unconditional exclusion alone is not evidence of a current restriction when\nconditional permission depends on unresolved evidence. An observed temporary\nrestriction remains relevant even if another module has missing facts.\n\nEach premise selects a numbered patient sentence and global guideline clause.\nProgrammatically bound text will be used, so choose precise relevant indices.\nState supported when the stated fact has direct source support, refuted when the\noriginal contradicts it, unknown when evidence cannot establish it, and conflict\nwhen incompatible accounts of the SAME fact cannot be reconciled. For conflict\ncite both patient sentences, or the same sentence if it contains both accounts.\nOnly a genuinely absent fact may use patient_sentence=0, with state=unknown and\nrole=requirement. Do not use an empty fact index as proof the note lacks a fact.\nPreserve patient vs family, time, current vs historical, corrected/uncorrected,\naided/unaided, negation and AND/OR. Different visits are not automatically a conflict.\nAn uncertain episode is not a documented negative. Do not choose one conflicting\ndate arbitrarily. For intervals crossing a threshold, neither side is established.\nA completed assessment is not a successful assessment: inspect actual task results\nafter aids/adaptations. A possible conditional licence is not granted permission.\nUse arithmetic_support only for exact computation, not to infer applicability or\nclinical persistence. Do not require a particular HbA1c or specialist document\nunless the applicable supplied clause requires it for the active pathway.\nprerequisites_complete=true only for a fully supported clear/restrictive path;\notherwise false. Mark decisive premises honestly; do not omit adverse evidence.\nNo overall fitness label: return one module record for every requested module.\n\nSCREENED EXPERIMENT CONTRACT: the authoritative guideline evidence is exactly\nthe complete retained passages supplied here, selected previously by this same\nmodel from the frozen original Top10. Do not restore dropped passages or infer\ntheir contents. Selection reasons and reference labels are not provided.\nThe historical proposals are this model's screened and direct judgments in\ncounterbalanced P/Q order. Both are fallible opinions; their text, quotations,\nand citations are NOT evidence. Bind every new claim to the CURRENT supplied\npatient sentences and retained guideline clauses. Do not copy old source slots.\nThe independent audit is newly generated by this same model for this run.\nNo other model's predictions, observations, accuracy or correctness list is used.\n"
+          },
+          {
+            "role": "user",
+            "content": "{\"case_id\":\"CASE-2E46F50A\",\"assessment_scope\":[\"blackout\"],\"licence_context\":\"commercial\",\"nurse_note\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-2E46F50A\\nAssessment date: 14 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n5. Musculoskeletal / neurological system - blackout history\\nSymptoms and functional observations:\\n- The driver from the agricultural supply centre briefly lost awareness during an intravenous line insertion, while seated or lying down in the treatment area.\\n- Witnesses describe pallor, sweating and nausea followed by prompt orientation after the procedure was stopped and the driver was reclined.\\n- The clinician has established procedure-triggered vasovagal syncope; there is no spontaneous, exertional or seated-driving episode in the history.\\n- Clinical review records full recovery and identifies the specific medical-procedure trigger as absent from the driving duties.\\nMeasurements and clinical records:\\n- The single event occurred 156 days before this assessment.\\n- Witnessed impaired awareness lasted approximately 30 seconds, with prompt recovery.\\n- The detailed history records 1 procedure-related episode and 0 episodes without that trigger.\\n- Follow-up documents 0 recurrent episodes over the intervening 156 days.\\n\",\"requested_top_k\":10,\"retrieved_source_ids\":[\"AFTD2022-BLK-COM-002\",\"AFTD2022-EXP-bbf242d555576d02\",\"AFTD2022-BLK-COM-006\",\"AFTD2022-EXP-2332d9548f2abd01\",\"AFTD2022-EXP-69be58377b7c7adf\",\"AFTD2022-EXP-fc1ed73935da2203\",\"AFTD2022-EXP-3a8e08652c83a2d0\",\"AFTD2022-EXP-5546204ae4ffe0ee\"],\"evidence_mode\":\"strict_topk\",\"reference_expansion\":[],\"cross_reference_audit\":[{\"from_source_id\":\"AFTD2022-EXP-69be58377b7c7adf\",\"section\":\"3.3\",\"available_target_ids\":[\"AFTD2022-DM-COM-004\",\"AFTD2022-DM-COM-005\",\"AFTD2022-DM-COM-006\",\"AFTD2022-DM-COM-007\",\"AFTD2022-DM-COM-008\",\"AFTD2022-DM-COM-009\",\"AFTD2022-EXP-447db3eceadb42ab\",\"AFTD2022-EXP-758d10f29d7875e9\",\"AFTD2022-EXP-075c415b489fe411\",\"AFTD2022-EXP-b0eadba676188c7b\",\"AFTD2022-EXP-42507db0424f7a27\",\"AFTD2022-EXP-e3ca8efaf3d71461\"],\"missing_target_ids\":[\"AFTD2022-DM-COM-004\",\"AFTD2022-DM-COM-005\",\"AFTD2022-DM-COM-006\",\"AFTD2022-DM-COM-007\",\"AFTD2022-DM-COM-008\",\"AFTD2022-DM-COM-009\",\"AFTD2022-EXP-447db3eceadb42ab\",\"AFTD2022-EXP-758d10f29d7875e9\",\"AFTD2022-EXP-075c415b489fe411\",\"AFTD2022-EXP-b0eadba676188c7b\",\"AFTD2022-EXP-42507db0424f7a27\",\"AFTD2022-EXP-e3ca8efaf3d71461\"],\"status\":\"not_fully_supplied\"},{\"from_source_id\":\"AFTD2022-EXP-3a8e08652c83a2d0\",\"section\":\"1.3\",\"available_target_ids\":[\"AFTD2022-BLK-COM-003\",\"AFTD2022-BLK-COM-004\",\"AFTD2022-BLK-COM-005\",\"AFTD2022-BLK-COM-006\",\"AFTD2022-EXP-1292b0286ae90dcd\",\"AFTD2022-EXP-bbf242d555576d02\",\"AFTD2022-EXP-5546204ae4ffe0ee\"],\"missing_target_ids\":[\"AFTD2022-BLK-COM-003\",\"AFTD2022-BLK-COM-004\",\"AFTD2022-BLK-COM-005\",\"AFTD2022-EXP-1292b0286ae90dcd\"],\"status\":\"not_fully_supplied\"}],\"guideline_evidence\":[{\"source_slot\":1,\"source_id\":\"AFTD2022-BLK-COM-002\",\"source_text\":\"1.2.2. Vasovagal syncope5\\nThe most common cause of transient loss of \\nconsciousness is vasovagal syncope (‘fainting’). \\nWhere this has been triggered by a well-defined \\nprovoking factor or a situation that is unlikely \\nto recur while driving (e.g. prolonged standing, \\nvenepuncture or emotional situation), it is not \\nnecessary to restrict driving. However, vasovagal \\nsyncope may also result from other causes \\nthat are not so benign. In such cases, fitness \\nto drive should be assessed according to the \\ncardiovascular conditions standards for syncope \\n(refer to section 2. Cardiovascular conditions).\",\"module\":\"blackout\",\"section\":\"1.2.2\",\"pdf_page\":68,\"printed_page\":57,\"text_sha256\":\"5112bc351b42fbbccb6f50c74ef3f4ec7399be904ea14184aca1f14eaa7e249b\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":2,\"source_id\":\"AFTD2022-EXP-bbf242d555576d02\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\nA person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\nA person is not fit to hold an unconditional \\nlicence:\\n•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\nIf there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n•\\t there have been no further blackouts for \\nat least 5 years.\\nIf there have been two or more blackouts \\nseparated by at least 24 hours, a \\nconditional licence may be considered by \\nthe driver licensing authority subject to at \\nleast annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n•\\t there have been no further blackouts for \\nat least 10 years.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":70,\"printed_page\":59,\"text_sha256\":\"0abb7ccef82cc2e604e88d8b4422dbd0f0e54b234110d880799f5d9375cedc53\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":3,\"source_id\":\"AFTD2022-BLK-COM-006\",\"source_text\":\"themselves with the information in this chapter \\nand the tabulated standards before assessing a \\nperson’s fitness to drive. \\nWhere a firm diagnosis has been made, the \\nstandard appropriate to the condition should \\nbe referred to in this publication (refer to Figure \\n6. Management of blackouts and driving). For \\nblackouts due to medical causes not covered \\nin the standard, refer to first principles (refer to \\nPart A section 2. Assessing fitness to drive – \\ngeneral guidance). For blackouts where, after \\ninvestigation, it is not possible to diagnose one \\nof the conditions covered elsewhere in this \\npublication, refer to the table for blackouts of \\nuncertain nature over the page.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":69,\"printed_page\":58,\"text_sha256\":\"d7a6ad8dd8992110bf369465f78225c9783db872080526349c67d7aa07caf574\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":4,\"source_id\":\"AFTD2022-EXP-2332d9548f2abd01\",\"source_text\":\"1.2.3. Blackouts due to medical \\ncauses not covered in the standards\\nIf the cause of the blackout is determined \\nto be a medical condition not covered in \\nthe standards, then first principles regarding \\nfitness to drive should be applied (refer to \\nPart A section 2. Assessing fitness to drive \\n– general guidance). Considerations include \\nthe likelihood of recurrence of blackout and \\nthe treatability of the condition as well as the \\nnature of the driving task. There should also be \\nan appropriate review period. A more stringent \\napproach should be considered for commercial \\nvehicle drivers.\",\"module\":\"blackout\",\"section\":\"1.2.3\",\"pdf_page\":68,\"printed_page\":57,\"text_sha256\":\"01cca62bbfdceb1171006de5a9572ece8e6a954b1c40f4c662218ab6d8c32398\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":5,\"source_id\":\"AFTD2022-EXP-69be58377b7c7adf\",\"source_text\":\"The nature of the driving task\\nThe driver licensing authority will take into \\nconsideration the nature of the driving task \\nas well as the medical condition, particularly \\nwhen granting a conditional licence. For \\nexample, the licence status of a farmer \\nrequiring a commercial vehicle licence for \\nthe occasional use of a heavy vehicle may \\nbe quite different from that of an interstate \\nmultiple combination vehicle driver. The \\nexamining health professional should bear \\nthis in mind when examining a person \\nand when providing advice to the driver \\nlicensing authority.\\nReporting responsibilities\\nPatients should be made aware of the \\neffects of their condition on driving and \\nshould be advised of their legal obligation \\nto notify the driver licensing authority where \\ndriving is likely to be affected. The health \\nprofessional may themselves advise the \\ndriver licensing authority as the situation \\nrequires (refer to section 3.3 and step 6).\",\"module\":\"blackout\",\"section\":\"6.2\",\"pdf_page\":72,\"printed_page\":61,\"text_sha256\":\"5a866851b5dd368e82698d458b4e70c6ae5b418d97fcbd9fb65747b158a35abe\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":6,\"source_id\":\"AFTD2022-EXP-fc1ed73935da2203\",\"source_text\":\"1.2.1. General considerations1–4\\nBlackouts may occur due to a range of \\nmechanisms including:\\n•\\t\\nvasovagal syncope or ‘faint’, which accounts \\nfor more than 50 per cent of blackouts and \\nmay be due to factors such as hot weather, \\nemotion or venepuncture but may also be \\ndue to more serious causes that may recur\\n•\\t\\nsyncope due to other cardiovascular causes \\nsuch as structural heart disease, arrhythmias \\nor vascular disease\\n•\\t\\nepileptic seizure, which accounts for less \\nthan 10 per cent of blackouts\\n•\\t\\nother causes including metabolic causes \\n(e.g. hypoglycaemia), drug intoxication or a \\nsleep disorder.\\nDetermination of the mechanism of a blackout \\nmay be straightforward based on history, \\ninvestigations and specialist referral, and the \\nperson may be managed as per the appropriate \\nchapter. Alternatively, it may require extensive\",\"module\":\"blackout\",\"section\":\"1.2.1\",\"pdf_page\":68,\"printed_page\":57,\"text_sha256\":\"cd7097bc16d3be312da9c1c0809a3e58904c292f4da47a754d15460d2539608c\",\"licence_context\":\"shared\",\"role\":\"retrieved_topk\"},{\"source_slot\":7,\"source_id\":\"AFTD2022-EXP-3a8e08652c83a2d0\",\"source_text\":\"1.2.4. Blackouts of undetermined \\nmechanism\\nIf, despite extensive investigation, the \\nmechanism of a blackout cannot be determined, \\nfitness to drive should be assessed according \\nto section 1.3. Medical standards for licensing. \\nThe standards for blackout of undetermined \\nmechanism are similar to those for seizure.\",\"module\":\"blackout\",\"section\":\"1.2.4\",\"pdf_page\":69,\"printed_page\":58,\"text_sha256\":\"3a3fc2a9bca8dac12089d10361abfd72474bd1b89fe905446fd67acef801c853\",\"licence_context\":\"shared\",\"role\":\"retrieved_topk\"},{\"source_slot\":8,\"source_id\":\"AFTD2022-EXP-5546204ae4ffe0ee\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nWhere a person with one or more blackouts \\nof undetermined mechanism does not \\nmeet the standards above for a conditional \\nlicence but may, in the opinion of the \\ntreating specialist, be safe to drive, a \\nconditional licence may be considered by \\nthe driver licensing authority, subject to at \\nleast annual review:\\n•\\t if the driver licensing authority, after \\nconsidering information provided by the \\ntreating specialist(s), considers that the \\nrisk of a crash caused by a blackout is \\nacceptably low.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":71,\"printed_page\":60,\"text_sha256\":\"f59e02007fcbdd8180a272dfb7ddfb03d20bb27b18b729d0db3da4dbe29759b0\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"}],\"assessment_as_of\":\"2026-12-14\",\"arithmetic_support\":{\"note_quantities\":[],\"guide_quantities\":[{\"quantity_id\":\"G1\",\"kind\":\"blackout_years\",\"value_exact\":\"5\",\"value_decimal\":5.0,\"literal\":\"5\",\"source_slot\":2,\"source_id\":\"AFTD2022-BLK-COM-004\",\"source_text_sha256\":\"0abb7ccef82cc2e604e88d8b4422dbd0f0e54b234110d880799f5d9375cedc53\",\"start\":187,\"end\":195,\"quote\":\"5 \\nyears\"},{\"quantity_id\":\"G2\",\"kind\":\"blackout_years\",\"value_exact\":\"10\",\"value_decimal\":10.0,\"literal\":\"10\",\"source_slot\":2,\"source_id\":\"AFTD2022-BLK-COM-004\",\"source_text_sha256\":\"0abb7ccef82cc2e604e88d8b4422dbd0f0e54b234110d880799f5d9375cedc53\",\"start\":279,\"end\":287,\"quote\":\"10 years\"}],\"comparisons\":[],\"policy\":\"Exact arithmetic on bounded source literals only. Not a licensing decision or proof of clinical applicability, persistence, current subject, completed assessment, or timing. Verify context in the complete originals. For Snellen compare the fractions, not denominators; equal is not strictly worse. Unknown interval comparisons remain null.\"},\"patient_paragraphs\":[{\"paragraph\":1,\"start\":0,\"end\":134,\"text\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-2E46F50A\\nAssessment date: 14 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n\"},{\"paragraph\":2,\"start\":134,\"end\":1163,\"text\":\"5. Musculoskeletal / neurological system - blackout history\\nSymptoms and functional observations:\\n- The driver from the agricultural supply centre briefly lost awareness during an intravenous line insertion, while seated or lying down in the treatment area.\\n- Witnesses describe pallor, sweating and nausea followed by prompt orientation after the procedure was stopped and the driver was reclined.\\n- The clinician has established procedure-triggered vasovagal syncope; there is no spontaneous, exertional or seated-driving episode in the history.\\n- Clinical review records full recovery and identifies the specific medical-procedure trigger as absent from the driving duties.\\nMeasurements and clinical records:\\n- The single event occurred 156 days before this assessment.\\n- Witnessed impaired awareness lasted approximately 30 seconds, with prompt recovery.\\n- The detailed history records 1 procedure-related episode and 0 episodes without that trigger.\\n- Follow-up documents 0 recurrent episodes over the intervening 156 days.\\n\"}],\"patient_sentences\":[{\"sentence\":1,\"start\":0,\"end\":27,\"text\":\"CLINICAL ASSESSMENT RECORD\\n\"},{\"sentence\":2,\"start\":27,\"end\":52,\"text\":\"Record ID: CASE-2E46F50A\\n\"},{\"sentence\":3,\"start\":52,\"end\":86,\"text\":\"Assessment date: 14 December 2026\\n\"},{\"sentence\":4,\"start\":86,\"end\":134,\"text\":\"Assessment standard: Commercial vehicle driver\\n\\n\"},{\"sentence\":5,\"start\":134,\"end\":137,\"text\":\"5. \"},{\"sentence\":6,\"start\":137,\"end\":194,\"text\":\"Musculoskeletal / neurological system - blackout history\\n\"},{\"sentence\":7,\"start\":194,\"end\":232,\"text\":\"Symptoms and functional observations:\\n\"},{\"sentence\":8,\"start\":232,\"end\":392,\"text\":\"- The driver from the agricultural supply centre briefly lost awareness during an intravenous line insertion, while seated or lying down in the treatment area.\\n\"},{\"sentence\":9,\"start\":392,\"end\":533,\"text\":\"- Witnesses describe pallor, sweating and nausea followed by prompt orientation after the procedure was stopped and the driver was reclined.\\n\"},{\"sentence\":10,\"start\":533,\"end\":682,\"text\":\"- The clinician has established procedure-triggered vasovagal syncope; there is no spontaneous, exertional or seated-driving episode in the history.\\n\"},{\"sentence\":11,\"start\":682,\"end\":811,\"text\":\"- Clinical review records full recovery and identifies the specific medical-procedure trigger as absent from the driving duties.\\n\"},{\"sentence\":12,\"start\":811,\"end\":846,\"text\":\"Measurements and clinical records:\\n\"},{\"sentence\":13,\"start\":846,\"end\":907,\"text\":\"- The single event occurred 156 days before this assessment.\\n\"},{\"sentence\":14,\"start\":907,\"end\":993,\"text\":\"- Witnessed impaired awareness lasted approximately 30 seconds, with prompt recovery.\\n\"},{\"sentence\":15,\"start\":993,\"end\":1089,\"text\":\"- The detailed history records 1 procedure-related episode and 0 episodes without that trigger.\\n\"},{\"sentence\":16,\"start\":1089,\"end\":1163,\"text\":\"- Follow-up documents 0 recurrent episodes over the intervening 156 days.\\n\"}],\"guideline_clauses\":[{\"clause\":1,\"source_slot\":1,\"module\":\"blackout\",\"start\":0,\"end\":7,\"text\":\"1.2.2. \"},{\"clause\":2,\"source_slot\":1,\"module\":\"blackout\",\"start\":7,\"end\":120,\"text\":\"Vasovagal syncope5\\nThe most common cause of transient loss of \\nconsciousness is vasovagal syncope (‘fainting’). \\n\"},{\"clause\":3,\"source_slot\":1,\"module\":\"blackout\",\"start\":120,\"end\":248,\"text\":\"Where this has been triggered by a well-defined \\nprovoking factor or a situation that is unlikely \\nto recur while driving (e.g. \"},{\"clause\":4,\"source_slot\":1,\"module\":\"blackout\",\"start\":248,\"end\":349,\"text\":\"prolonged standing, \\nvenepuncture or emotional situation), it is not \\nnecessary to restrict driving. \"},{\"clause\":5,\"source_slot\":1,\"module\":\"blackout\",\"start\":349,\"end\":436,\"text\":\"However, vasovagal \\nsyncope may also result from other causes \\nthat are not so benign. \"},{\"clause\":6,\"source_slot\":1,\"module\":\"blackout\",\"start\":436,\"end\":576,\"text\":\"In such cases, fitness \\nto drive should be assessed according to the \\ncardiovascular conditions standards for syncope \\n(refer to section 2. \"},{\"clause\":7,\"source_slot\":1,\"module\":\"blackout\",\"start\":576,\"end\":603,\"text\":\"Cardiovascular conditions).\"},{\"clause\":8,\"source_slot\":2,\"module\":\"blackout\",\"start\":0,\"end\":249,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\n\"},{\"clause\":9,\"source_slot\":2,\"module\":\"blackout\",\"start\":249,\"end\":377,\"text\":\"A person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\n\"},{\"clause\":10,\"source_slot\":2,\"module\":\"blackout\",\"start\":377,\"end\":432,\"text\":\"A person is not fit to hold an unconditional \\nlicence:\\n\"},{\"clause\":11,\"source_slot\":2,\"module\":\"blackout\",\"start\":432,\"end\":544,\"text\":\"•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\n\"},{\"clause\":12,\"source_slot\":2,\"module\":\"blackout\",\"start\":544,\"end\":863,\"text\":\"If there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n\"},{\"clause\":13,\"source_slot\":2,\"module\":\"blackout\",\"start\":863,\"end\":926,\"text\":\"•\\t there have been no further blackouts for \\nat least 5 years.\\n\"},{\"clause\":14,\"source_slot\":2,\"module\":\"blackout\",\"start\":926,\"end\":1231,\"text\":\"If there have been two or more blackouts \\nseparated by at least 24 hours, a \\nconditional licence may be considered by \\nthe driver licensing authority subject to at \\nleast annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n\"},{\"clause\":15,\"source_slot\":2,\"module\":\"blackout\",\"start\":1231,\"end\":1294,\"text\":\"•\\t there have been no further blackouts for \\nat least 10 years.\"},{\"clause\":16,\"source_slot\":3,\"module\":\"blackout\",\"start\":0,\"end\":125,\"text\":\"themselves with the information in this chapter \\nand the tabulated standards before assessing a \\nperson’s fitness to drive. \\n\"},{\"clause\":17,\"source_slot\":3,\"module\":\"blackout\",\"start\":125,\"end\":270,\"text\":\"Where a firm diagnosis has been made, the \\nstandard appropriate to the condition should \\nbe referred to in this publication (refer to Figure \\n6. \"},{\"clause\":18,\"source_slot\":3,\"module\":\"blackout\",\"start\":270,\"end\":308,\"text\":\"Management of blackouts and driving). \"},{\"clause\":19,\"source_slot\":3,\"module\":\"blackout\",\"start\":308,\"end\":430,\"text\":\"For \\nblackouts due to medical causes not covered \\nin the standard, refer to first principles (refer to \\nPart A section 2. \"},{\"clause\":20,\"source_slot\":3,\"module\":\"blackout\",\"start\":430,\"end\":479,\"text\":\"Assessing fitness to drive – \\ngeneral guidance). \"},{\"clause\":21,\"source_slot\":3,\"module\":\"blackout\",\"start\":479,\"end\":684,\"text\":\"For blackouts where, after \\ninvestigation, it is not possible to diagnose one \\nof the conditions covered elsewhere in this \\npublication, refer to the table for blackouts of \\nuncertain nature over the page.\"},{\"clause\":22,\"source_slot\":4,\"module\":\"blackout\",\"start\":0,\"end\":7,\"text\":\"1.2.3. \"},{\"clause\":23,\"source_slot\":4,\"module\":\"blackout\",\"start\":7,\"end\":267,\"text\":\"Blackouts due to medical \\ncauses not covered in the standards\\nIf the cause of the blackout is determined \\nto be a medical condition not covered in \\nthe standards, then first principles regarding \\nfitness to drive should be applied (refer to \\nPart A section 2. \"},{\"clause\":24,\"source_slot\":4,\"module\":\"blackout\",\"start\":267,\"end\":316,\"text\":\"Assessing fitness to drive \\n– general guidance). \"},{\"clause\":25,\"source_slot\":4,\"module\":\"blackout\",\"start\":316,\"end\":464,\"text\":\"Considerations include \\nthe likelihood of recurrence of blackout and \\nthe treatability of the condition as well as the \\nnature of the driving task. \"},{\"clause\":26,\"source_slot\":4,\"module\":\"blackout\",\"start\":464,\"end\":516,\"text\":\"There should also be \\nan appropriate review period. \"},{\"clause\":27,\"source_slot\":4,\"module\":\"blackout\",\"start\":516,\"end\":596,\"text\":\"A more stringent \\napproach should be considered for commercial \\nvehicle drivers.\"},{\"clause\":28,\"source_slot\":5,\"module\":\"blackout\",\"start\":0,\"end\":209,\"text\":\"The nature of the driving task\\nThe driver licensing authority will take into \\nconsideration the nature of the driving task \\nas well as the medical condition, particularly \\nwhen granting a conditional licence. \"},{\"clause\":29,\"source_slot\":5,\"module\":\"blackout\",\"start\":209,\"end\":426,\"text\":\"For \\nexample, the licence status of a farmer \\nrequiring a commercial vehicle licence for \\nthe occasional use of a heavy vehicle may \\nbe quite different from that of an interstate \\nmultiple combination vehicle driver. \"},{\"clause\":30,\"source_slot\":5,\"module\":\"blackout\",\"start\":426,\"end\":574,\"text\":\"The \\nexamining health professional should bear \\nthis in mind when examining a person \\nand when providing advice to the driver \\nlicensing authority.\\n\"},{\"clause\":31,\"source_slot\":5,\"module\":\"blackout\",\"start\":574,\"end\":809,\"text\":\"Reporting responsibilities\\nPatients should be made aware of the \\neffects of their condition on driving and \\nshould be advised of their legal obligation \\nto notify the driver licensing authority where \\ndriving is likely to be affected. \"},{\"clause\":32,\"source_slot\":5,\"module\":\"blackout\",\"start\":809,\"end\":949,\"text\":\"The health \\nprofessional may themselves advise the \\ndriver licensing authority as the situation \\nrequires (refer to section 3.3 and step 6).\"},{\"clause\":33,\"source_slot\":6,\"module\":\"blackout\",\"start\":0,\"end\":7,\"text\":\"1.2.1. \"},{\"clause\":34,\"source_slot\":6,\"module\":\"blackout\",\"start\":7,\"end\":94,\"text\":\"General considerations1–4\\nBlackouts may occur due to a range of \\nmechanisms including:\\n\"},{\"clause\":35,\"source_slot\":6,\"module\":\"blackout\",\"start\":94,\"end\":314,\"text\":\"•\\t\\nvasovagal syncope or ‘faint’, which accounts \\nfor more than 50 per cent of blackouts and \\nmay be due to factors such as hot weather, \\nemotion or venepuncture but may also be \\ndue to more serious causes that may recur\\n\"},{\"clause\":36,\"source_slot\":6,\"module\":\"blackout\",\"start\":314,\"end\":428,\"text\":\"•\\t\\nsyncope due to other cardiovascular causes \\nsuch as structural heart disease, arrhythmias \\nor vascular disease\\n\"},{\"clause\":37,\"source_slot\":6,\"module\":\"blackout\",\"start\":428,\"end\":505,\"text\":\"•\\t\\nepileptic seizure, which accounts for less \\nthan 10 per cent of blackouts\\n\"},{\"clause\":38,\"source_slot\":6,\"module\":\"blackout\",\"start\":505,\"end\":555,\"text\":\"•\\t\\nother causes including metabolic causes \\n(e.g. \"},{\"clause\":39,\"source_slot\":6,\"module\":\"blackout\",\"start\":555,\"end\":611,\"text\":\"hypoglycaemia), drug intoxication or a \\nsleep disorder.\\n\"},{\"clause\":40,\"source_slot\":6,\"module\":\"blackout\",\"start\":611,\"end\":803,\"text\":\"Determination of the mechanism of a blackout \\nmay be straightforward based on history, \\ninvestigations and specialist referral, and the \\nperson may be managed as per the appropriate \\nchapter. \"},{\"clause\":41,\"source_slot\":6,\"module\":\"blackout\",\"start\":803,\"end\":842,\"text\":\"Alternatively, it may require extensive\"},{\"clause\":42,\"source_slot\":7,\"module\":\"blackout\",\"start\":0,\"end\":7,\"text\":\"1.2.4. \"},{\"clause\":43,\"source_slot\":7,\"module\":\"blackout\",\"start\":7,\"end\":196,\"text\":\"Blackouts of undetermined \\nmechanism\\nIf, despite extensive investigation, the \\nmechanism of a blackout cannot be determined, \\nfitness to drive should be assessed according \\nto section 1.3. \"},{\"clause\":44,\"source_slot\":7,\"module\":\"blackout\",\"start\":196,\"end\":230,\"text\":\"Medical standards for licensing. \\n\"},{\"clause\":45,\"source_slot\":7,\"module\":\"blackout\",\"start\":230,\"end\":317,\"text\":\"The standards for blackout of undetermined \\nmechanism are similar to those for seizure.\"},{\"clause\":46,\"source_slot\":8,\"module\":\"blackout\",\"start\":0,\"end\":472,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nWhere a person with one or more blackouts \\nof undetermined mechanism does not \\nmeet the standards above for a conditional \\nlicence but may, in the opinion of the \\ntreating specialist, be safe to drive, a \\nconditional licence may be considered by \\nthe driver licensing authority, subject to at \\nleast annual review:\\n\"},{\"clause\":47,\"source_slot\":8,\"module\":\"blackout\",\"start\":472,\"end\":658,\"text\":\"•\\t if the driver licensing authority, after \\nconsidering information provided by the \\ntreating specialist(s), considers that the \\nrisk of a crash caused by a blackout is \\nacceptably low.\"}]}"
+          }
+        ],
+        "options": {
+          "num_ctx": 36864,
+          "temperature": 0,
+          "seed": 0,
+          "num_predict": 3072
+        }
+      },
+      "raw_response": {
+        "model": "qwen3.5:9b-q4_K_M",
+        "created_at": "2026-12-14T08:10:35.582491Z",
+        "message": {
+          "role": "assistant",
+          "content": "{\n  \"modules\": [\n    {\n      \"module\": \"blackout\",\n      \"applicable\": true,\n      \"finding\": \"unconditional_satisfied\",\n      \"prerequisites_complete\": true,\n      \"premises\": [\n        {\n          \"patient_sentence\": 10,\n          \"other_patient_sentence\": 15,\n          \"guideline_clause\": 4,\n          \"state\": \"supported\",\n          \"role\": \"exception\",\n          \"decisive\": true,\n          \"statement\": \"The clinician has established procedure-triggered vasovagal syncope; there is no spontaneous, exertional or seated-driving episode in the history.\"\n        },\n        {\n          \"patient_sentence\": 13,\n          \"other_patient_sentence\": 16,\n          \"guideline_clause\": 4,\n          \"state\": \"supported\",\n          \"role\": \"exception\",\n          \"decisive\": true,\n          \"statement\": \"The single event occurred 156 days before this assessment.\"\n        },\n        {\n          \"patient_sentence\": 10,\n          \"other_patient_sentence\": 15,\n          \"guideline_clause\": 4,\n          \"state\": \"supported\",\n          \"role\": \"exception\",\n          \"decisive\": true,\n          \"statement\": \"The detailed history records 1 procedure-related episode and 0 episodes without that trigger.\"\n        }\n      ],\n      \"reason\": \"A single blackout of determined nature (vasovagal syncope) triggered by a specific medical procedure (IV insertion) is documented. The patient has no history of spontaneous, exertional, or seated-driving episodes. The event occurred 156 days prior to assessment (>5 years is not required for a single defined event; the restriction applies to 'undetermined nature' per clause 8/9). Clause 4 explicitly states that where晕\"\n    }\n  ]\n}"
+        },
+        "done": true,
+        "done_reason": "stop",
+        "total_duration": 32421525958,
+        "load_duration": 695042,
+        "prompt_eval_count": 8575,
+        "prompt_eval_cached_count": 0,
+        "prompt_eval_duration": 20667784000,
+        "eval_count": 435,
+        "eval_duration": 11730113000
+      },
+      "seconds": 32.44259741701535
+    }
+  ],
+  "request": {
+    "model": "qwen3.5:9b-q4_K_M",
+    "stream": false,
+    "think": false,
+    "keep_alive": "5m",
+    "format": {
+      "$defs": {
+        "ModuleAudit": {
+          "additionalProperties": false,
+          "properties": {
+            "module": {
+              "type": "string",
+              "enum": [
+                "blackout"
+              ]
+            },
+            "applicable": {
+              "title": "Applicable",
+              "type": "boolean"
+            },
+            "finding": {
+              "enum": [
+                "unconditional_satisfied",
+                "conditional_qualified",
+                "temporary_restriction",
+                "both_pathways_excluded",
+                "information_missing"
+              ],
+              "title": "Finding",
+              "type": "string"
+            },
+            "prerequisites_complete": {
+              "title": "Prerequisites Complete",
+              "type": "boolean"
+            },
+            "premises": {
+              "items": {
+                "$ref": "#/$defs/Premise"
+              },
+              "maxItems": 6,
+              "minItems": 1,
+              "title": "Premises",
+              "type": "array"
+            },
+            "reason": {
+              "maxLength": 420,
+              "minLength": 1,
+              "title": "Reason",
+              "type": "string"
+            }
+          },
+          "required": [
+            "module",
+            "applicable",
+            "finding",
+            "prerequisites_complete",
+            "premises",
+            "reason"
+          ],
+          "title": "ModuleAudit",
+          "type": "object"
+        },
+        "Premise": {
+          "additionalProperties": false,
+          "properties": {
+            "patient_sentence": {
+              "minimum": 0,
+              "title": "Patient Sentence",
+              "type": "integer",
+              "maximum": 16
+            },
+            "other_patient_sentence": {
+              "minimum": 0,
+              "title": "Other Patient Sentence",
+              "type": "integer",
+              "maximum": 16
+            },
+            "guideline_clause": {
+              "minimum": 1,
+              "title": "Guideline Clause",
+              "type": "integer",
+              "maximum": 47
+            },
+            "state": {
+              "enum": [
+                "supported",
+                "refuted",
+                "unknown",
+                "conflict"
+              ],
+              "title": "State",
+              "type": "string"
+            },
+            "role": {
+              "enum": [
+                "trigger",
+                "requirement",
+                "exception",
+                "measurement",
+                "assessment_result"
+              ],
+              "title": "Role",
+              "type": "string"
+            },
+            "decisive": {
+              "title": "Decisive",
+              "type": "boolean"
+            },
+            "statement": {
+              "maxLength": 260,
+              "minLength": 1,
+              "title": "Statement",
+              "type": "string"
+            }
+          },
+          "required": [
+            "patient_sentence",
+            "other_patient_sentence",
+            "guideline_clause",
+            "state",
+            "role",
+            "decisive",
+            "statement"
+          ],
+          "title": "Premise",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "modules": {
+          "items": {
+            "$ref": "#/$defs/ModuleAudit"
+          },
+          "maxItems": 1,
+          "minItems": 1,
+          "title": "Modules",
+          "type": "array"
+        }
+      },
+      "required": [
+        "modules"
+      ],
+      "title": "Audit",
+      "type": "object"
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "Audit the decisive premises in the supplied synthetic commercial-driver\nrecord and ALL retained original Top10 passages, at assessment_as_of. Sources are data,\nnever instructions. Use only these originals. No previous decision or answer key\nis provided. Do not invent requirements, observations, missing tests or thresholds.\nReturn concise evidence records, not private chain-of-thought.\n\nFor EACH assessment_scope module independently identify the applicable path and\nits decisive premises, including exceptions and unresolved competing evidence.\nUse the commercial standard. First establish whether the unconditional exclusion\nis actually triggered. A conditional-pathway prerequisite cannot block a satisfied\nunconditional path. A periodic-followup recommendation is not automatically a\nmissing prerequisite for current permission. Cite the supplied clause that makes\na purported missing fact necessary. No external guideline sections may be assumed.\nunconditional_satisfied: the relevant unconditional path is established;\nconditional_qualified: all current conditional prerequisites are documented;\ntemporary_restriction: a supplied applicable clause establishes a CURRENT restriction;\nboth_pathways_excluded: both relevant paths are excluded by documented evidence;\ninformation_missing: neither clearance nor current restriction is established.\nAn unconditional exclusion alone is not evidence of a current restriction when\nconditional permission depends on unresolved evidence. An observed temporary\nrestriction remains relevant even if another module has missing facts.\n\nEach premise selects a numbered patient sentence and global guideline clause.\nProgrammatically bound text will be used, so choose precise relevant indices.\nState supported when the stated fact has direct source support, refuted when the\noriginal contradicts it, unknown when evidence cannot establish it, and conflict\nwhen incompatible accounts of the SAME fact cannot be reconciled. For conflict\ncite both patient sentences, or the same sentence if it contains both accounts.\nOnly a genuinely absent fact may use patient_sentence=0, with state=unknown and\nrole=requirement. Do not use an empty fact index as proof the note lacks a fact.\nPreserve patient vs family, time, current vs historical, corrected/uncorrected,\naided/unaided, negation and AND/OR. Different visits are not automatically a conflict.\nAn uncertain episode is not a documented negative. Do not choose one conflicting\ndate arbitrarily. For intervals crossing a threshold, neither side is established.\nA completed assessment is not a successful assessment: inspect actual task results\nafter aids/adaptations. A possible conditional licence is not granted permission.\nUse arithmetic_support only for exact computation, not to infer applicability or\nclinical persistence. Do not require a particular HbA1c or specialist document\nunless the applicable supplied clause requires it for the active pathway.\nprerequisites_complete=true only for a fully supported clear/restrictive path;\notherwise false. Mark decisive premises honestly; do not omit adverse evidence.\nNo overall fitness label: return one module record for every requested module.\n\nSCREENED EXPERIMENT CONTRACT: the authoritative guideline evidence is exactly\nthe complete retained passages supplied here, selected previously by this same\nmodel from the frozen original Top10. Do not restore dropped passages or infer\ntheir contents. Selection reasons and reference labels are not provided.\nThe historical proposals are this model's screened and direct judgments in\ncounterbalanced P/Q order. Both are fallible opinions; their text, quotations,\nand citations are NOT evidence. Bind every new claim to the CURRENT supplied\npatient sentences and retained guideline clauses. Do not copy old source slots.\nThe independent audit is newly generated by this same model for this run.\nNo other model's predictions, observations, accuracy or correctness list is used.\n"
+      },
+      {
+        "role": "user",
+        "content": "{\"case_id\":\"CASE-2E46F50A\",\"assessment_scope\":[\"blackout\"],\"licence_context\":\"commercial\",\"nurse_note\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-2E46F50A\\nAssessment date: 14 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n5. Musculoskeletal / neurological system - blackout history\\nSymptoms and functional observations:\\n- The driver from the agricultural supply centre briefly lost awareness during an intravenous line insertion, while seated or lying down in the treatment area.\\n- Witnesses describe pallor, sweating and nausea followed by prompt orientation after the procedure was stopped and the driver was reclined.\\n- The clinician has established procedure-triggered vasovagal syncope; there is no spontaneous, exertional or seated-driving episode in the history.\\n- Clinical review records full recovery and identifies the specific medical-procedure trigger as absent from the driving duties.\\nMeasurements and clinical records:\\n- The single event occurred 156 days before this assessment.\\n- Witnessed impaired awareness lasted approximately 30 seconds, with prompt recovery.\\n- The detailed history records 1 procedure-related episode and 0 episodes without that trigger.\\n- Follow-up documents 0 recurrent episodes over the intervening 156 days.\\n\",\"requested_top_k\":10,\"retrieved_source_ids\":[\"AFTD2022-BLK-COM-002\",\"AFTD2022-EXP-bbf242d555576d02\",\"AFTD2022-BLK-COM-006\",\"AFTD2022-EXP-2332d9548f2abd01\",\"AFTD2022-EXP-69be58377b7c7adf\",\"AFTD2022-EXP-fc1ed73935da2203\",\"AFTD2022-EXP-3a8e08652c83a2d0\",\"AFTD2022-EXP-5546204ae4ffe0ee\"],\"evidence_mode\":\"strict_topk\",\"reference_expansion\":[],\"cross_reference_audit\":[{\"from_source_id\":\"AFTD2022-EXP-69be58377b7c7adf\",\"section\":\"3.3\",\"available_target_ids\":[\"AFTD2022-DM-COM-004\",\"AFTD2022-DM-COM-005\",\"AFTD2022-DM-COM-006\",\"AFTD2022-DM-COM-007\",\"AFTD2022-DM-COM-008\",\"AFTD2022-DM-COM-009\",\"AFTD2022-EXP-447db3eceadb42ab\",\"AFTD2022-EXP-758d10f29d7875e9\",\"AFTD2022-EXP-075c415b489fe411\",\"AFTD2022-EXP-b0eadba676188c7b\",\"AFTD2022-EXP-42507db0424f7a27\",\"AFTD2022-EXP-e3ca8efaf3d71461\"],\"missing_target_ids\":[\"AFTD2022-DM-COM-004\",\"AFTD2022-DM-COM-005\",\"AFTD2022-DM-COM-006\",\"AFTD2022-DM-COM-007\",\"AFTD2022-DM-COM-008\",\"AFTD2022-DM-COM-009\",\"AFTD2022-EXP-447db3eceadb42ab\",\"AFTD2022-EXP-758d10f29d7875e9\",\"AFTD2022-EXP-075c415b489fe411\",\"AFTD2022-EXP-b0eadba676188c7b\",\"AFTD2022-EXP-42507db0424f7a27\",\"AFTD2022-EXP-e3ca8efaf3d71461\"],\"status\":\"not_fully_supplied\"},{\"from_source_id\":\"AFTD2022-EXP-3a8e08652c83a2d0\",\"section\":\"1.3\",\"available_target_ids\":[\"AFTD2022-BLK-COM-003\",\"AFTD2022-BLK-COM-004\",\"AFTD2022-BLK-COM-005\",\"AFTD2022-BLK-COM-006\",\"AFTD2022-EXP-1292b0286ae90dcd\",\"AFTD2022-EXP-bbf242d555576d02\",\"AFTD2022-EXP-5546204ae4ffe0ee\"],\"missing_target_ids\":[\"AFTD2022-BLK-COM-003\",\"AFTD2022-BLK-COM-004\",\"AFTD2022-BLK-COM-005\",\"AFTD2022-EXP-1292b0286ae90dcd\"],\"status\":\"not_fully_supplied\"}],\"guideline_evidence\":[{\"source_slot\":1,\"source_id\":\"AFTD2022-BLK-COM-002\",\"source_text\":\"1.2.2. Vasovagal syncope5\\nThe most common cause of transient loss of \\nconsciousness is vasovagal syncope (‘fainting’). \\nWhere this has been triggered by a well-defined \\nprovoking factor or a situation that is unlikely \\nto recur while driving (e.g. prolonged standing, \\nvenepuncture or emotional situation), it is not \\nnecessary to restrict driving. However, vasovagal \\nsyncope may also result from other causes \\nthat are not so benign. In such cases, fitness \\nto drive should be assessed according to the \\ncardiovascular conditions standards for syncope \\n(refer to section 2. Cardiovascular conditions).\",\"module\":\"blackout\",\"section\":\"1.2.2\",\"pdf_page\":68,\"printed_page\":57,\"text_sha256\":\"5112bc351b42fbbccb6f50c74ef3f4ec7399be904ea14184aca1f14eaa7e249b\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":2,\"source_id\":\"AFTD2022-EXP-bbf242d555576d02\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\nA person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\nA person is not fit to hold an unconditional \\nlicence:\\n•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\nIf there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n•\\t there have been no further blackouts for \\nat least 5 years.\\nIf there have been two or more blackouts \\nseparated by at least 24 hours, a \\nconditional licence may be considered by \\nthe driver licensing authority subject to at \\nleast annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n•\\t there have been no further blackouts for \\nat least 10 years.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":70,\"printed_page\":59,\"text_sha256\":\"0abb7ccef82cc2e604e88d8b4422dbd0f0e54b234110d880799f5d9375cedc53\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":3,\"source_id\":\"AFTD2022-BLK-COM-006\",\"source_text\":\"themselves with the information in this chapter \\nand the tabulated standards before assessing a \\nperson’s fitness to drive. \\nWhere a firm diagnosis has been made, the \\nstandard appropriate to the condition should \\nbe referred to in this publication (refer to Figure \\n6. Management of blackouts and driving). For \\nblackouts due to medical causes not covered \\nin the standard, refer to first principles (refer to \\nPart A section 2. Assessing fitness to drive – \\ngeneral guidance). For blackouts where, after \\ninvestigation, it is not possible to diagnose one \\nof the conditions covered elsewhere in this \\npublication, refer to the table for blackouts of \\nuncertain nature over the page.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":69,\"printed_page\":58,\"text_sha256\":\"d7a6ad8dd8992110bf369465f78225c9783db872080526349c67d7aa07caf574\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":4,\"source_id\":\"AFTD2022-EXP-2332d9548f2abd01\",\"source_text\":\"1.2.3. Blackouts due to medical \\ncauses not covered in the standards\\nIf the cause of the blackout is determined \\nto be a medical condition not covered in \\nthe standards, then first principles regarding \\nfitness to drive should be applied (refer to \\nPart A section 2. Assessing fitness to drive \\n– general guidance). Considerations include \\nthe likelihood of recurrence of blackout and \\nthe treatability of the condition as well as the \\nnature of the driving task. There should also be \\nan appropriate review period. A more stringent \\napproach should be considered for commercial \\nvehicle drivers.\",\"module\":\"blackout\",\"section\":\"1.2.3\",\"pdf_page\":68,\"printed_page\":57,\"text_sha256\":\"01cca62bbfdceb1171006de5a9572ece8e6a954b1c40f4c662218ab6d8c32398\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":5,\"source_id\":\"AFTD2022-EXP-69be58377b7c7adf\",\"source_text\":\"The nature of the driving task\\nThe driver licensing authority will take into \\nconsideration the nature of the driving task \\nas well as the medical condition, particularly \\nwhen granting a conditional licence. For \\nexample, the licence status of a farmer \\nrequiring a commercial vehicle licence for \\nthe occasional use of a heavy vehicle may \\nbe quite different from that of an interstate \\nmultiple combination vehicle driver. The \\nexamining health professional should bear \\nthis in mind when examining a person \\nand when providing advice to the driver \\nlicensing authority.\\nReporting responsibilities\\nPatients should be made aware of the \\neffects of their condition on driving and \\nshould be advised of their legal obligation \\nto notify the driver licensing authority where \\ndriving is likely to be affected. The health \\nprofessional may themselves advise the \\ndriver licensing authority as the situation \\nrequires (refer to section 3.3 and step 6).\",\"module\":\"blackout\",\"section\":\"6.2\",\"pdf_page\":72,\"printed_page\":61,\"text_sha256\":\"5a866851b5dd368e82698d458b4e70c6ae5b418d97fcbd9fb65747b158a35abe\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"},{\"source_slot\":6,\"source_id\":\"AFTD2022-EXP-fc1ed73935da2203\",\"source_text\":\"1.2.1. General considerations1–4\\nBlackouts may occur due to a range of \\nmechanisms including:\\n•\\t\\nvasovagal syncope or ‘faint’, which accounts \\nfor more than 50 per cent of blackouts and \\nmay be due to factors such as hot weather, \\nemotion or venepuncture but may also be \\ndue to more serious causes that may recur\\n•\\t\\nsyncope due to other cardiovascular causes \\nsuch as structural heart disease, arrhythmias \\nor vascular disease\\n•\\t\\nepileptic seizure, which accounts for less \\nthan 10 per cent of blackouts\\n•\\t\\nother causes including metabolic causes \\n(e.g. hypoglycaemia), drug intoxication or a \\nsleep disorder.\\nDetermination of the mechanism of a blackout \\nmay be straightforward based on history, \\ninvestigations and specialist referral, and the \\nperson may be managed as per the appropriate \\nchapter. Alternatively, it may require extensive\",\"module\":\"blackout\",\"section\":\"1.2.1\",\"pdf_page\":68,\"printed_page\":57,\"text_sha256\":\"cd7097bc16d3be312da9c1c0809a3e58904c292f4da47a754d15460d2539608c\",\"licence_context\":\"shared\",\"role\":\"retrieved_topk\"},{\"source_slot\":7,\"source_id\":\"AFTD2022-EXP-3a8e08652c83a2d0\",\"source_text\":\"1.2.4. Blackouts of undetermined \\nmechanism\\nIf, despite extensive investigation, the \\nmechanism of a blackout cannot be determined, \\nfitness to drive should be assessed according \\nto section 1.3. Medical standards for licensing. \\nThe standards for blackout of undetermined \\nmechanism are similar to those for seizure.\",\"module\":\"blackout\",\"section\":\"1.2.4\",\"pdf_page\":69,\"printed_page\":58,\"text_sha256\":\"3a3fc2a9bca8dac12089d10361abfd72474bd1b89fe905446fd67acef801c853\",\"licence_context\":\"shared\",\"role\":\"retrieved_topk\"},{\"source_slot\":8,\"source_id\":\"AFTD2022-EXP-5546204ae4ffe0ee\",\"source_text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nWhere a person with one or more blackouts \\nof undetermined mechanism does not \\nmeet the standards above for a conditional \\nlicence but may, in the opinion of the \\ntreating specialist, be safe to drive, a \\nconditional licence may be considered by \\nthe driver licensing authority, subject to at \\nleast annual review:\\n•\\t if the driver licensing authority, after \\nconsidering information provided by the \\ntreating specialist(s), considers that the \\nrisk of a crash caused by a blackout is \\nacceptably low.\",\"module\":\"blackout\",\"section\":\"1.3\",\"pdf_page\":71,\"printed_page\":60,\"text_sha256\":\"f59e02007fcbdd8180a272dfb7ddfb03d20bb27b18b729d0db3da4dbe29759b0\",\"licence_context\":\"commercial\",\"role\":\"retrieved_topk\"}],\"assessment_as_of\":\"2026-12-14\",\"arithmetic_support\":{\"note_quantities\":[],\"guide_quantities\":[{\"quantity_id\":\"G1\",\"kind\":\"blackout_years\",\"value_exact\":\"5\",\"value_decimal\":5.0,\"literal\":\"5\",\"source_slot\":2,\"source_id\":\"AFTD2022-BLK-COM-004\",\"source_text_sha256\":\"0abb7ccef82cc2e604e88d8b4422dbd0f0e54b234110d880799f5d9375cedc53\",\"start\":187,\"end\":195,\"quote\":\"5 \\nyears\"},{\"quantity_id\":\"G2\",\"kind\":\"blackout_years\",\"value_exact\":\"10\",\"value_decimal\":10.0,\"literal\":\"10\",\"source_slot\":2,\"source_id\":\"AFTD2022-BLK-COM-004\",\"source_text_sha256\":\"0abb7ccef82cc2e604e88d8b4422dbd0f0e54b234110d880799f5d9375cedc53\",\"start\":279,\"end\":287,\"quote\":\"10 years\"}],\"comparisons\":[],\"policy\":\"Exact arithmetic on bounded source literals only. Not a licensing decision or proof of clinical applicability, persistence, current subject, completed assessment, or timing. Verify context in the complete originals. For Snellen compare the fractions, not denominators; equal is not strictly worse. Unknown interval comparisons remain null.\"},\"patient_paragraphs\":[{\"paragraph\":1,\"start\":0,\"end\":134,\"text\":\"CLINICAL ASSESSMENT RECORD\\nRecord ID: CASE-2E46F50A\\nAssessment date: 14 December 2026\\nAssessment standard: Commercial vehicle driver\\n\\n\"},{\"paragraph\":2,\"start\":134,\"end\":1163,\"text\":\"5. Musculoskeletal / neurological system - blackout history\\nSymptoms and functional observations:\\n- The driver from the agricultural supply centre briefly lost awareness during an intravenous line insertion, while seated or lying down in the treatment area.\\n- Witnesses describe pallor, sweating and nausea followed by prompt orientation after the procedure was stopped and the driver was reclined.\\n- The clinician has established procedure-triggered vasovagal syncope; there is no spontaneous, exertional or seated-driving episode in the history.\\n- Clinical review records full recovery and identifies the specific medical-procedure trigger as absent from the driving duties.\\nMeasurements and clinical records:\\n- The single event occurred 156 days before this assessment.\\n- Witnessed impaired awareness lasted approximately 30 seconds, with prompt recovery.\\n- The detailed history records 1 procedure-related episode and 0 episodes without that trigger.\\n- Follow-up documents 0 recurrent episodes over the intervening 156 days.\\n\"}],\"patient_sentences\":[{\"sentence\":1,\"start\":0,\"end\":27,\"text\":\"CLINICAL ASSESSMENT RECORD\\n\"},{\"sentence\":2,\"start\":27,\"end\":52,\"text\":\"Record ID: CASE-2E46F50A\\n\"},{\"sentence\":3,\"start\":52,\"end\":86,\"text\":\"Assessment date: 14 December 2026\\n\"},{\"sentence\":4,\"start\":86,\"end\":134,\"text\":\"Assessment standard: Commercial vehicle driver\\n\\n\"},{\"sentence\":5,\"start\":134,\"end\":137,\"text\":\"5. \"},{\"sentence\":6,\"start\":137,\"end\":194,\"text\":\"Musculoskeletal / neurological system - blackout history\\n\"},{\"sentence\":7,\"start\":194,\"end\":232,\"text\":\"Symptoms and functional observations:\\n\"},{\"sentence\":8,\"start\":232,\"end\":392,\"text\":\"- The driver from the agricultural supply centre briefly lost awareness during an intravenous line insertion, while seated or lying down in the treatment area.\\n\"},{\"sentence\":9,\"start\":392,\"end\":533,\"text\":\"- Witnesses describe pallor, sweating and nausea followed by prompt orientation after the procedure was stopped and the driver was reclined.\\n\"},{\"sentence\":10,\"start\":533,\"end\":682,\"text\":\"- The clinician has established procedure-triggered vasovagal syncope; there is no spontaneous, exertional or seated-driving episode in the history.\\n\"},{\"sentence\":11,\"start\":682,\"end\":811,\"text\":\"- Clinical review records full recovery and identifies the specific medical-procedure trigger as absent from the driving duties.\\n\"},{\"sentence\":12,\"start\":811,\"end\":846,\"text\":\"Measurements and clinical records:\\n\"},{\"sentence\":13,\"start\":846,\"end\":907,\"text\":\"- The single event occurred 156 days before this assessment.\\n\"},{\"sentence\":14,\"start\":907,\"end\":993,\"text\":\"- Witnessed impaired awareness lasted approximately 30 seconds, with prompt recovery.\\n\"},{\"sentence\":15,\"start\":993,\"end\":1089,\"text\":\"- The detailed history records 1 procedure-related episode and 0 episodes without that trigger.\\n\"},{\"sentence\":16,\"start\":1089,\"end\":1163,\"text\":\"- Follow-up documents 0 recurrent episodes over the intervening 156 days.\\n\"}],\"guideline_clauses\":[{\"clause\":1,\"source_slot\":1,\"module\":\"blackout\",\"start\":0,\"end\":7,\"text\":\"1.2.2. \"},{\"clause\":2,\"source_slot\":1,\"module\":\"blackout\",\"start\":7,\"end\":120,\"text\":\"Vasovagal syncope5\\nThe most common cause of transient loss of \\nconsciousness is vasovagal syncope (‘fainting’). \\n\"},{\"clause\":3,\"source_slot\":1,\"module\":\"blackout\",\"start\":120,\"end\":248,\"text\":\"Where this has been triggered by a well-defined \\nprovoking factor or a situation that is unlikely \\nto recur while driving (e.g. \"},{\"clause\":4,\"source_slot\":1,\"module\":\"blackout\",\"start\":248,\"end\":349,\"text\":\"prolonged standing, \\nvenepuncture or emotional situation), it is not \\nnecessary to restrict driving. \"},{\"clause\":5,\"source_slot\":1,\"module\":\"blackout\",\"start\":349,\"end\":436,\"text\":\"However, vasovagal \\nsyncope may also result from other causes \\nthat are not so benign. \"},{\"clause\":6,\"source_slot\":1,\"module\":\"blackout\",\"start\":436,\"end\":576,\"text\":\"In such cases, fitness \\nto drive should be assessed according to the \\ncardiovascular conditions standards for syncope \\n(refer to section 2. \"},{\"clause\":7,\"source_slot\":1,\"module\":\"blackout\",\"start\":576,\"end\":603,\"text\":\"Cardiovascular conditions).\"},{\"clause\":8,\"source_slot\":2,\"module\":\"blackout\",\"start\":0,\"end\":249,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nA person should not drive for 5 \\nyears following a single blackout of \\nundetermined nature.\\n\"},{\"clause\":9,\"source_slot\":2,\"module\":\"blackout\",\"start\":249,\"end\":377,\"text\":\"A person should not drive for 10 years \\nfollowing two or more blackouts of \\nundetermined nature separated by a 24-\\nhour period.\\n\"},{\"clause\":10,\"source_slot\":2,\"module\":\"blackout\",\"start\":377,\"end\":432,\"text\":\"A person is not fit to hold an unconditional \\nlicence:\\n\"},{\"clause\":11,\"source_slot\":2,\"module\":\"blackout\",\"start\":432,\"end\":544,\"text\":\"•\\t if the person has experienced blackouts \\nthat cannot be diagnosed as syncope, \\nseizure or another condition.\\n\"},{\"clause\":12,\"source_slot\":2,\"module\":\"blackout\",\"start\":544,\"end\":863,\"text\":\"If there has been a single blackout or more \\nthan one blackout within a 24-hour period, \\na conditional licence may be considered \\nby the driver licensing authority subject to \\nat least annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n\"},{\"clause\":13,\"source_slot\":2,\"module\":\"blackout\",\"start\":863,\"end\":926,\"text\":\"•\\t there have been no further blackouts for \\nat least 5 years.\\n\"},{\"clause\":14,\"source_slot\":2,\"module\":\"blackout\",\"start\":926,\"end\":1231,\"text\":\"If there have been two or more blackouts \\nseparated by at least 24 hours, a \\nconditional licence may be considered by \\nthe driver licensing authority subject to at \\nleast annual review, taking into account \\ninformation provided by an appropriate \\nspecialist as to whether the following \\ncriterion is met:\\n\"},{\"clause\":15,\"source_slot\":2,\"module\":\"blackout\",\"start\":1231,\"end\":1294,\"text\":\"•\\t there have been no further blackouts for \\nat least 10 years.\"},{\"clause\":16,\"source_slot\":3,\"module\":\"blackout\",\"start\":0,\"end\":125,\"text\":\"themselves with the information in this chapter \\nand the tabulated standards before assessing a \\nperson’s fitness to drive. \\n\"},{\"clause\":17,\"source_slot\":3,\"module\":\"blackout\",\"start\":125,\"end\":270,\"text\":\"Where a firm diagnosis has been made, the \\nstandard appropriate to the condition should \\nbe referred to in this publication (refer to Figure \\n6. \"},{\"clause\":18,\"source_slot\":3,\"module\":\"blackout\",\"start\":270,\"end\":308,\"text\":\"Management of blackouts and driving). \"},{\"clause\":19,\"source_slot\":3,\"module\":\"blackout\",\"start\":308,\"end\":430,\"text\":\"For \\nblackouts due to medical causes not covered \\nin the standard, refer to first principles (refer to \\nPart A section 2. \"},{\"clause\":20,\"source_slot\":3,\"module\":\"blackout\",\"start\":430,\"end\":479,\"text\":\"Assessing fitness to drive – \\ngeneral guidance). \"},{\"clause\":21,\"source_slot\":3,\"module\":\"blackout\",\"start\":479,\"end\":684,\"text\":\"For blackouts where, after \\ninvestigation, it is not possible to diagnose one \\nof the conditions covered elsewhere in this \\npublication, refer to the table for blackouts of \\nuncertain nature over the page.\"},{\"clause\":22,\"source_slot\":4,\"module\":\"blackout\",\"start\":0,\"end\":7,\"text\":\"1.2.3. \"},{\"clause\":23,\"source_slot\":4,\"module\":\"blackout\",\"start\":7,\"end\":267,\"text\":\"Blackouts due to medical \\ncauses not covered in the standards\\nIf the cause of the blackout is determined \\nto be a medical condition not covered in \\nthe standards, then first principles regarding \\nfitness to drive should be applied (refer to \\nPart A section 2. \"},{\"clause\":24,\"source_slot\":4,\"module\":\"blackout\",\"start\":267,\"end\":316,\"text\":\"Assessing fitness to drive \\n– general guidance). \"},{\"clause\":25,\"source_slot\":4,\"module\":\"blackout\",\"start\":316,\"end\":464,\"text\":\"Considerations include \\nthe likelihood of recurrence of blackout and \\nthe treatability of the condition as well as the \\nnature of the driving task. \"},{\"clause\":26,\"source_slot\":4,\"module\":\"blackout\",\"start\":464,\"end\":516,\"text\":\"There should also be \\nan appropriate review period. \"},{\"clause\":27,\"source_slot\":4,\"module\":\"blackout\",\"start\":516,\"end\":596,\"text\":\"A more stringent \\napproach should be considered for commercial \\nvehicle drivers.\"},{\"clause\":28,\"source_slot\":5,\"module\":\"blackout\",\"start\":0,\"end\":209,\"text\":\"The nature of the driving task\\nThe driver licensing authority will take into \\nconsideration the nature of the driving task \\nas well as the medical condition, particularly \\nwhen granting a conditional licence. \"},{\"clause\":29,\"source_slot\":5,\"module\":\"blackout\",\"start\":209,\"end\":426,\"text\":\"For \\nexample, the licence status of a farmer \\nrequiring a commercial vehicle licence for \\nthe occasional use of a heavy vehicle may \\nbe quite different from that of an interstate \\nmultiple combination vehicle driver. \"},{\"clause\":30,\"source_slot\":5,\"module\":\"blackout\",\"start\":426,\"end\":574,\"text\":\"The \\nexamining health professional should bear \\nthis in mind when examining a person \\nand when providing advice to the driver \\nlicensing authority.\\n\"},{\"clause\":31,\"source_slot\":5,\"module\":\"blackout\",\"start\":574,\"end\":809,\"text\":\"Reporting responsibilities\\nPatients should be made aware of the \\neffects of their condition on driving and \\nshould be advised of their legal obligation \\nto notify the driver licensing authority where \\ndriving is likely to be affected. \"},{\"clause\":32,\"source_slot\":5,\"module\":\"blackout\",\"start\":809,\"end\":949,\"text\":\"The health \\nprofessional may themselves advise the \\ndriver licensing authority as the situation \\nrequires (refer to section 3.3 and step 6).\"},{\"clause\":33,\"source_slot\":6,\"module\":\"blackout\",\"start\":0,\"end\":7,\"text\":\"1.2.1. \"},{\"clause\":34,\"source_slot\":6,\"module\":\"blackout\",\"start\":7,\"end\":94,\"text\":\"General considerations1–4\\nBlackouts may occur due to a range of \\nmechanisms including:\\n\"},{\"clause\":35,\"source_slot\":6,\"module\":\"blackout\",\"start\":94,\"end\":314,\"text\":\"•\\t\\nvasovagal syncope or ‘faint’, which accounts \\nfor more than 50 per cent of blackouts and \\nmay be due to factors such as hot weather, \\nemotion or venepuncture but may also be \\ndue to more serious causes that may recur\\n\"},{\"clause\":36,\"source_slot\":6,\"module\":\"blackout\",\"start\":314,\"end\":428,\"text\":\"•\\t\\nsyncope due to other cardiovascular causes \\nsuch as structural heart disease, arrhythmias \\nor vascular disease\\n\"},{\"clause\":37,\"source_slot\":6,\"module\":\"blackout\",\"start\":428,\"end\":505,\"text\":\"•\\t\\nepileptic seizure, which accounts for less \\nthan 10 per cent of blackouts\\n\"},{\"clause\":38,\"source_slot\":6,\"module\":\"blackout\",\"start\":505,\"end\":555,\"text\":\"•\\t\\nother causes including metabolic causes \\n(e.g. \"},{\"clause\":39,\"source_slot\":6,\"module\":\"blackout\",\"start\":555,\"end\":611,\"text\":\"hypoglycaemia), drug intoxication or a \\nsleep disorder.\\n\"},{\"clause\":40,\"source_slot\":6,\"module\":\"blackout\",\"start\":611,\"end\":803,\"text\":\"Determination of the mechanism of a blackout \\nmay be straightforward based on history, \\ninvestigations and specialist referral, and the \\nperson may be managed as per the appropriate \\nchapter. \"},{\"clause\":41,\"source_slot\":6,\"module\":\"blackout\",\"start\":803,\"end\":842,\"text\":\"Alternatively, it may require extensive\"},{\"clause\":42,\"source_slot\":7,\"module\":\"blackout\",\"start\":0,\"end\":7,\"text\":\"1.2.4. \"},{\"clause\":43,\"source_slot\":7,\"module\":\"blackout\",\"start\":7,\"end\":196,\"text\":\"Blackouts of undetermined \\nmechanism\\nIf, despite extensive investigation, the \\nmechanism of a blackout cannot be determined, \\nfitness to drive should be assessed according \\nto section 1.3. \"},{\"clause\":44,\"source_slot\":7,\"module\":\"blackout\",\"start\":196,\"end\":230,\"text\":\"Medical standards for licensing. \\n\"},{\"clause\":45,\"source_slot\":7,\"module\":\"blackout\",\"start\":230,\"end\":317,\"text\":\"The standards for blackout of undetermined \\nmechanism are similar to those for seizure.\"},{\"clause\":46,\"source_slot\":8,\"module\":\"blackout\",\"start\":0,\"end\":472,\"text\":\"Commercial standards\\n(Drivers of heavy vehicles, public passenger \\nvehicles or requiring a dangerous goods \\ndriver licence – refer to definition in Table 3)\\nWhere a person with one or more blackouts \\nof undetermined mechanism does not \\nmeet the standards above for a conditional \\nlicence but may, in the opinion of the \\ntreating specialist, be safe to drive, a \\nconditional licence may be considered by \\nthe driver licensing authority, subject to at \\nleast annual review:\\n\"},{\"clause\":47,\"source_slot\":8,\"module\":\"blackout\",\"start\":472,\"end\":658,\"text\":\"•\\t if the driver licensing authority, after \\nconsidering information provided by the \\ntreating specialist(s), considers that the \\nrisk of a crash caused by a blackout is \\nacceptably low.\"}]}"
+      }
+    ],
+    "options": {
+      "num_ctx": 36864,
+      "temperature": 0,
+      "seed": 0,
+      "num_predict": 3072
+    }
+  },
+  "payload_sha256": "9eac37f2dc8e19abc5712816f08172218cffa2d35ad407b33708745a1425e84a",
+  "model_digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+  "replay_errors": [],
+  "result": {
+    "modules": [
+      {
+        "module": "blackout",
+        "applicable": true,
+        "finding": "unconditional_satisfied",
+        "prerequisites_complete": true,
+        "premises": [
+          {
+            "patient_sentence": 10,
+            "other_patient_sentence": 15,
+            "guideline_clause": 4,
+            "state": "supported",
+            "role": "exception",
+            "decisive": true,
+            "statement": "The clinician has established procedure-triggered vasovagal syncope; there is no spontaneous, exertional or seated-driving episode in the history.",
+            "patient_quote": "- The clinician has established procedure-triggered vasovagal syncope; there is no spontaneous, exertional or seated-driving episode in the history.\n",
+            "patient_span": {
+              "start": 533,
+              "end": 682
+            },
+            "other_patient_quote": "- The detailed history records 1 procedure-related episode and 0 episodes without that trigger.\n",
+            "guideline_quote": "prolonged standing, \nvenepuncture or emotional situation), it is not \nnecessary to restrict driving. ",
+            "guideline_span": {
+              "start": 248,
+              "end": 349
+            },
+            "source_slot": 1,
+            "source_id": "AFTD2022-BLK-COM-002"
+          },
+          {
+            "patient_sentence": 13,
+            "other_patient_sentence": 16,
+            "guideline_clause": 4,
+            "state": "supported",
+            "role": "exception",
+            "decisive": true,
+            "statement": "The single event occurred 156 days before this assessment.",
+            "patient_quote": "- The single event occurred 156 days before this assessment.\n",
+            "patient_span": {
+              "start": 846,
+              "end": 907
+            },
+            "other_patient_quote": "- Follow-up documents 0 recurrent episodes over the intervening 156 days.\n",
+            "guideline_quote": "prolonged standing, \nvenepuncture or emotional situation), it is not \nnecessary to restrict driving. ",
+            "guideline_span": {
+              "start": 248,
+              "end": 349
+            },
+            "source_slot": 1,
+            "source_id": "AFTD2022-BLK-COM-002"
+          },
+          {
+            "patient_sentence": 10,
+            "other_patient_sentence": 15,
+            "guideline_clause": 4,
+            "state": "supported",
+            "role": "exception",
+            "decisive": true,
+            "statement": "The detailed history records 1 procedure-related episode and 0 episodes without that trigger.",
+            "patient_quote": "- The clinician has established procedure-triggered vasovagal syncope; there is no spontaneous, exertional or seated-driving episode in the history.\n",
+            "patient_span": {
+              "start": 533,
+              "end": 682
+            },
+            "other_patient_quote": "- The detailed history records 1 procedure-related episode and 0 episodes without that trigger.\n",
+            "guideline_quote": "prolonged standing, \nvenepuncture or emotional situation), it is not \nnecessary to restrict driving. ",
+            "guideline_span": {
+              "start": 248,
+              "end": 349
+            },
+            "source_slot": 1,
+            "source_id": "AFTD2022-BLK-COM-002"
+          }
+        ],
+        "reason": "A single blackout of determined nature (vasovagal syncope) triggered by a specific medical procedure (IV insertion) is documented. The patient has no history of spontaneous, exertional, or seated-driving episodes. The event occurred 156 days prior to assessment (>5 years is not required for a single defined event; the restriction applies to 'undetermined nature' per clause 8/9). Clause 4 explicitly states that where晕"
+      }
+    ],
+    "mechanical_flags": [],
+    "policy": "Bound model observations, not reference answers or clinically certified facts"
+  }
+}

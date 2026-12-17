@@ -8,6 +8,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from tools import fast_cascade_dashboard as fast_cascade
+from tools import experiment_observatory as observatory
+from tools import fresh100_dashboard as fresh100
 from tools import aftd100_prerouting_dashboard as prerouting
 from tools import aftd100_verified_facts_dashboard as verified_facts
 from tools import aftd100_verified_facts_qwen38_dashboard as verified_facts_q38
@@ -218,6 +221,17 @@ def snapshot():
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path=urlsplit(self.path).path
+        if path=='/fast-cascade100':
+            return self.send(fast_cascade.HTML.encode('utf-8'),'text/html; charset=utf-8')
+        if path=='/api/fast-cascade100':
+            return self.send(json.dumps(fast_cascade.snapshot(),ensure_ascii=False).encode(),'application/json; charset=utf-8')
+        if path=='/fresh100':
+            return self.send(fresh100.HTML.encode('utf-8'),'text/html; charset=utf-8')
+        if path=='/api/fresh100':
+            return self.send(json.dumps(fresh100.snapshot(),ensure_ascii=False).encode(),'application/json; charset=utf-8')
+        match=re.fullmatch(r'/api/fresh100/case/(CASE-[A-F0-9]{8})',path)
+        if match:
+            return self.send(json.dumps(fresh100.case_detail(match.group(1)),ensure_ascii=False).encode(),'application/json; charset=utf-8')
         if path=='/q35-direct-d2':
             return self.send(q35_direct_d2.HTML.encode('utf-8'),'text/html; charset=utf-8')
         if path=='/api/q35-direct-d2':
@@ -248,8 +262,20 @@ class Handler(BaseHTTPRequestHandler):
         match=re.fullmatch(r'/api/q36-comparative/case/(CASE-[A-F0-9]{8})',path)
         if match:
             return self.send(json.dumps(q36_comparative.case_detail(match.group(1)),ensure_ascii=False).encode(),'application/json; charset=utf-8')
-        if path=='/unified-comparison':
+        if path in ('/unified-comparison', '/experiments'):
+            return self.send(observatory.HTML.encode('utf-8'),'text/html; charset=utf-8')
+        if path=='/legacy-unified-comparison':
             return self.send(unified.HTML.encode('utf-8'),'text/html; charset=utf-8')
+        if path=='/api/experiment-observatory':
+            return self.send(json.dumps(observatory.snapshot(lambda: unified.snapshot(snapshot())),ensure_ascii=False).encode(),'application/json; charset=utf-8')
+        match=re.fullmatch(r'/api/experiment-observatory/case/(CASE-[A-F0-9]{8})',path)
+        if match:
+            return self.send(json.dumps(observatory.case_detail(match.group(1)),ensure_ascii=False).encode(),'application/json; charset=utf-8')
+        match=re.fullmatch(r'/experiment-records/([a-zA-Z0-9_]+)',path)
+        if match:
+            directory=OUT.parent/match.group(1)
+            result=observatory.scored(match.group(1))
+            return self.send(json.dumps({'manifest':observatory.read(directory/'manifest.json'),'progress':observatory.read(directory/'progress.json'),'results':result},ensure_ascii=False,indent=2).encode(),'application/json; charset=utf-8')
         if path=='/api/unified-comparison':
             return self.send(json.dumps(unified.snapshot(snapshot()),ensure_ascii=False).encode(),'application/json; charset=utf-8')
         if path=='/weekly-progress':

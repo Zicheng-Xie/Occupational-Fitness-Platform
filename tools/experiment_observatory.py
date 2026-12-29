@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'outputs/experiments'
 _CACHE = {}
 LATEST = 'fresh100_q36_q8_d2_prefix_20261216'
+FRESH_Q36_DIRECT = 'fresh100_q36_q8_verified_direct_20261219'
 FRESH = 'fresh100_q35_q4_screened_d2_20261214'
 Q36 = 'Qwen3.6 27B Q8'
 Q35 = 'Qwen3.5 9B Q4'
@@ -190,7 +191,7 @@ def optimization_rows():
         rows.append(result_row('json-'+arm,Q36,'旧批次 · 2例试跑',label,{'correct':d['correct'][arm]} if d else {},values,
             '只测 D2；候选含4B选择、27B载入及所有重试；上游M1/A复用。',
             '/experiment-records/'+folder,n=2,completed=len(values),stages=group_stages(folder,['audit','patch']) if arm=='candidate' else {}))
-
+    
     if rows and rows[-1]['id']=='json-candidate':
         rows[-1]['stages']['selector']={**stats([r['selector_seconds'] for r in d.get('rows',[])]),'calls':len(d.get('rows',[]))}
     return rows
@@ -331,7 +332,9 @@ MATRIX_STAGES = {
  'prefix_one':('前缀布局一','2026-12-16'),
  'prefix_two':('前缀布局二 · 命中缓存','2026-12-16'),
  'fresh_prefix':('新100例 · 前缀缓存','2026-12-16'),
- 'fast_cascade':('核验优先＋4B事实 · 全流程重跑','2026-12-17'),
+ 'fast_cascade':('旧100例 · 核验优先＋4B事实级联重跑','2026-12-17'),
+ 'fresh_q36_direct':('新100例 · Qwen3.6 Top10直接研判（非级联）','2026-12-19'),
+ 'fresh_cascade':('新100例 · 审计优先＋4B事实级联','2026-12-24'),
 }
 ROUTES = ('Top10 · 直接研判','Top10 · 筛选后研判','Top5 · 直接研判')
 
@@ -354,6 +357,8 @@ def matrix_placement(row):
         stage='fresh_d2' if arm=='d2' else 'fresh_baseline'
     elif rid=='live-prefix100':stage='fresh_prefix'
     elif rid=='fast-cascade100':stage='fast_cascade'
+    elif rid=='fresh-cascade100':stage='fresh_cascade'
+    elif rid=='fresh-q36-verified-direct100':stage='fresh_q36_direct'
     elif rid.startswith('json-'):stage='json_extract'
     elif 'prefix_checkpoint_pilot' in rid:stage='prefix_two'
     elif 'prefix_pilot' in rid:stage='prefix_one'
@@ -452,8 +457,8 @@ def include_full_flow(row, retrieval):
     return r
 
 
-def fast_completed():
-    folder=BASE/'aftd100_fast_cascade_20261217'
+def fast_completed(fresh=False):
+    folder=BASE/('fresh100_q36_fast_cascade_20261224' if fresh else 'aftd100_fast_cascade_20261217')
     if read(folder/'inference_complete.json').get('cases')!=100:return None
     result=read(folder/'results.json')
     if len(result.get('rows',[]))!=100:return None
@@ -463,15 +468,40 @@ def fast_completed():
     stages=group_stages(folder.name,['audit','m1','a','patch'])
     packs={n:[read(p) for p in folder.glob('records/*/'+n+'.json')] for n in ['retrieval','intake']}
     for n,records in packs.items():stages[n]=stats([r['seconds'] for r in records])
-    row=result_row('fast-cascade100',Q36,'旧100例 · 12/02','Top10 · 核验优先＋4B来源绑定事实',summary,times,
-        '本轮逐例重新检索至最终判断的实际墙钟耗时，包含全部模型载入、切换、升级、重试及调用间隔。未复用旧检索、事实、提案或预测。',
-        '/fast-cascade100',completed=100,stages=stages)
+    row=result_row('fresh-cascade100' if fresh else 'fast-cascade100',Q36,'新100例 · 12/14' if fresh else '旧100例 · 12/02','Top10 · 核验优先＋4B事实级联',summary,times,
+        '本轮逐例重新检索至最终判断的实际墙钟耗时，包含全部模型载入、切换、升级、重试及调用间隔。该协议含独立审计优先、审计提前结束，以及复杂病例的M1/A/PQ升级；未复用旧检索、事实、提案或预测。',
+        '/fresh-cascade100' if fresh else '/fast-cascade100',completed=100,stages=stages)
     total=sum(times);retrieval=sum(r['seconds'] for r in packs['retrieval'])
     row.update(full_flow_seconds=total,pipeline_seconds=total,processing_pipeline_seconds=total-retrieval,
                timing_complete=True,timing_basis='fresh_complete_wall',estimated_total=False,
                pipeline_note='本轮从检索到判断的逐例墙钟实测，未叠加历史阶段或重复检索。',
                full_flow_components={'retrieval_total':stages['retrieval'],'processing_total':aggregate_only(total-retrieval),
                                      'full_flow_total':row['timing']})
+    if fresh:
+        row.update(timing_basis='resumed_recorded_segments',
+                   pipeline_note='逐例已记录全流程耗时累计，包含检索、事实处理、审计、M1/A、P/Q及已落盘重试；断点续跑累加保存阶段，不含暂停等待。中断未返回的调用无完整计时，不能当成整次实验连续墙钟或全部资源消耗。')
+        row['scope']='按旧100例审计优先级联协议运行新100例；仅在100例终端记录齐全后独立评分，技术失败计入100例分母。'+row['pipeline_note']
+    return row
+
+def fresh_q36_direct_completed():
+    folder=BASE/FRESH_Q36_DIRECT; result=read(folder/'results.json')
+    if read(folder/'inference_complete.json').get('cases')!=100 or len(result.get('rows',[]))!=100:return None
+    summary=result.get('summary',{}); times=[r['seconds'] for r in result['rows'] if r.get('seconds') is not None]
+    retrieval=result.get('retrieval_seconds'); total=sum(times)+(retrieval or 0)
+    row=result_row('fresh-q36-verified-direct100',Q36,'新100例 · 12/14','Top10 · 直接研判（非级联） · 4B事实校验',summary,times,
+        '新100例从检索、4B事实来源校验到Qwen3.6 Top10直接研判的完整重跑；本协议不包含旧100例级联中的独立审计、M1/A升级、P/Q复核或审计提前结束。',
+        '/fresh-q36-verified-direct100',completed=100,stages={},retrieval_seconds=retrieval)
+    # This row is appended after the normal include_full_flow pass below. Keep
+    # its displayed timing aligned with the main table: the direct pipeline
+    # timer is per-case processing, while retrieval is a separate batch wall
+    # clock that must still be included in the full-flow total.
+    row['timing'] = aggregate_only(total)
+    row.update(full_flow_seconds=total,pipeline_seconds=total,
+               processing_pipeline_seconds=sum(times),timing_complete=retrieval is not None,
+               timing_basis='fresh_complete_wall',estimated_total=False,
+               pipeline_note='含检索、4B事实校验、直接研判及重试。',
+               full_flow_components={'retrieval_total':aggregate_only(retrieval),'processing_total':aggregate_only(sum(times)),
+                                     'full_flow_total':aggregate_only(total)})
     return row
 
 
@@ -488,7 +518,13 @@ def snapshot(legacy):
     rows=[include_full_flow(r,cohort_retrieval['新100例' if r['cohort'].startswith('新') else '旧100例']) for r in rows if completed_hundred(r)]
     completed_fast=fast_completed()
     if completed_fast:rows.append(completed_fast)
+    completed_fresh_cascade=fast_completed(fresh=True)
+    if completed_fresh_cascade:rows.append(completed_fresh_cascade)
+    completed_fresh_direct=fresh_q36_direct_completed()
+    if completed_fresh_direct:rows.append(completed_fresh_direct)
     return {'server_time':datetime.now(timezone.utc).isoformat(),'rows':rows,'live':active,'fast_run':read(BASE/'aftd100_fast_cascade_20261217/progress.json'),
+            'fresh_q36_direct_run':read(BASE/FRESH_Q36_DIRECT/'progress.json'),
+            'fresh_cascade_run':read(BASE/'fresh100_q36_fast_cascade_20261224/progress.json'),
             'matrix':build_matrix(rows),'retrieval':retrieval,'cohort_retrieval':cohort_retrieval,'baseline':'2026-12-10 12:59（北京时间）所用总览框架继续保留；后续实验合并于同页。',
             'baseline_evidence':'保留当前总览与历史详情；未发现该分钟的独立静态快照，不能证明像素级还原。'}
 

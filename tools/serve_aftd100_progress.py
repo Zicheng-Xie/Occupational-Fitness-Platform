@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from tools import fresh_cascade_dashboard as fresh_cascade
 from tools import fast_cascade_dashboard as fast_cascade
 from tools import experiment_observatory as observatory
 from tools import fresh100_dashboard as fresh100
@@ -221,6 +222,10 @@ def snapshot():
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path=urlsplit(self.path).path
+        if path=='/fresh-cascade100':
+            return self.send(fresh_cascade.HTML.encode('utf-8'),'text/html; charset=utf-8')
+        if path=='/api/fresh-cascade100':
+            return self.send(json.dumps(fresh_cascade.snapshot(),ensure_ascii=False).encode(),'application/json; charset=utf-8')
         if path=='/fast-cascade100':
             return self.send(fast_cascade.HTML.encode('utf-8'),'text/html; charset=utf-8')
         if path=='/api/fast-cascade100':

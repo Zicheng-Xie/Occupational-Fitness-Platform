@@ -24,6 +24,19 @@ CJK = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U0002fa1f]")
 
 # Owner-requested Chinese setup documentation and research displays.
 LOCALIZED_FILES = {
+    # Chinese research dashboards, their localization fixtures and C100 reference material.
+    "docs/c100-workspace.md",
+    "data/cases/aftd_guideline_100_20261226/README.md",
+    "data/cases/aftd_guideline_100_20261226/reference/answer_key.json",
+    "data/cases/aftd_guideline_100_20261226/reference/answer_key.md",
+    "data/cases/aftd_guideline_100_20261226/source/generate_dataset.py",
+    "tests/test_experiment_observatory.py",
+    "tests/test_fresh100_screened_d2.py",
+    "tools/experiment_observatory.py",
+    "tools/fast_cascade_dashboard.py",
+    "tools/fresh100_dashboard.py",
+    "tools/fresh_cascade_dashboard.py",
+    "tools/templates/experiment_observatory.html",
     "outputs/integrations/github_pre_routing_20261207/integration_notes.txt",
     "tests/test_q35_direct_d2.py",
     "tools/build_aftd100_weekly_progress.py",

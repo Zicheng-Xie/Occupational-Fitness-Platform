@@ -69,6 +69,8 @@ def test_c100_online_routes(complex_case, missing):
     replies = iter([audit, proposal, proposal, resolution] if complex_case else [audit])
 
     def chat(body):
+        assert body["model"] == "qwen3.6:27b-q8_0"
+        assert body["options"]["num_ctx"] == 36864
         assert note in body["messages"][1]["content"]
         return dict(
             done=True,
@@ -79,7 +81,7 @@ def test_c100_online_routes(complex_case, missing):
 
     trace = {}
     client = SimpleNamespace(
-        config=SimpleNamespace(model="qwen3:14b", context_length=16384), chat=chat
+        config=SimpleNamespace(model="qwen3.6:27b-q8_0", context_length=36864), chat=chat
     )
     result = review(client, data, trace)
     assert result.source_ids == ["VIS"]

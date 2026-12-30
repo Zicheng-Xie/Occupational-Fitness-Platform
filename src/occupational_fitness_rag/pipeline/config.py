@@ -22,13 +22,13 @@ class LLMConfig(BaseModel):
     provider: Literal["ollama"] = "ollama"
     base_url: str = "http://127.0.0.1:11434"
     model: str = "llama3:8b"
-    timeout_seconds: int = Field(default=60, ge=1, le=300)
+    timeout_seconds: int = Field(default=60, ge=1, le=600)
     extraction_enabled: bool = True
     semantic_review_enabled: bool = True
     route_classification_enabled: bool = False
     evidence_classification_enabled: bool = False
     narrative_enabled: bool = False
-    context_length: int = Field(default=8192, ge=2048, le=32768)
+    context_length: int = Field(default=8192, ge=2048, le=36864)
     max_output_tokens: int = Field(default=2048, ge=128, le=4096)
     max_input_chars: int = Field(default=10000, ge=100, le=30000)
     extraction_chunk_chars: int = Field(default=6000, ge=500, le=20000)

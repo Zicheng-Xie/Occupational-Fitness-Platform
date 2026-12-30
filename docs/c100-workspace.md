@@ -8,10 +8,13 @@
 
 ```powershell
 ollama serve
+# Run in another terminal
+ollama pull qwen3.6:27b-q8_0
+ollama pull nomic-embed-text
 .\.venv\Scripts\python.exe -m uvicorn occupational_fitness_rag.api:app --host 127.0.0.1 --port 8017
 ```
 
-打开 http://127.0.0.1:8017/ 。模型配置见 configs/workflow.yaml，本机生成使用 qwen3:14b，向量使用 nomic-embed-text。
+打开 http://127.0.0.1:8017/ 。模型配置见 configs/workflow.yaml，本机生成使用 qwen3.6:27b-q8_0，向量使用 nomic-embed-text。
 
 ## 输入和结果
 

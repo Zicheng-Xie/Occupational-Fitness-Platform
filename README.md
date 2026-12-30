@@ -237,7 +237,7 @@ bash scripts/bootstrap_macos.sh
 bash scripts/start_workspace.sh --offline
 ```
 
-Open [localhost:8000](http://127.0.0.1:8000). Offline mode starts the integrated workspace without model inference. For the online production profile, install Ollama, pull `qwen3:14b` and `nomic-embed-text:latest`, then run `bash scripts/start_workspace.sh`.
+Open [localhost:8000](http://127.0.0.1:8000). Offline mode starts the integrated workspace without model inference. For the online production profile, install Ollama, pull `qwen3.6:27b-q8_0` and `nomic-embed-text:latest`, then run `bash scripts/start_workspace.sh`.
 
 ### Inspect saved experiments without model calls
 
@@ -281,7 +281,7 @@ The published artifacts include synthetic inputs, frozen evidence, completed run
 |:---|:---|:---|
 | Input | Case text and clinical forms | Frozen synthetic case text and source hashes |
 | Evidence | Versioned rules, exact/scoped retrieval, original-page PDF highlights | Frozen retrieval order and explicit direct / screened evidence policies |
-| Inference | Production profile: **Qwen3 14B** | Run-specific **Qwen3.6 27B Q8 / Qwen3.5 9B Q4** |
+| Inference | Production profile: **Qwen3.6 27B Q8** | Run-specific **Qwen3.6 27B Q8 / Qwen3.5 9B Q4** |
 | Output | Draft reports and editable fitness-to-drive forms for practitioner review | D2 decisions, validation records, fallback reasons and paired metrics |
 
 Experimental D2 is a separate evaluation pipeline. It does not automatically replace the production profile or sign a clinical report.

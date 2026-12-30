@@ -466,7 +466,27 @@ class OccupationalFitnessWorkflow:
                 and result.internal_metadata["llm_route"]["route"] != "local_result"
             )
         )
-        mode = "exact_source" if direct else "semantic_rag"
+        # A structured referral or an untriggered checklist can bind sources
+        # without turning a missing-information result into clinical clearance.
+        structured = any(
+            span.quote.lstrip().startswith(name + " =")
+            for item in result.rules_evaluated
+            for name, fact in item.observed_facts.items()
+            if fact.status == "present"
+            for span in fact.evidence
+        )
+        exact_review = (
+            structured
+            and result.assessment_outcome == Outcome.INSUFFICIENT
+            and (
+                not result.missing_information
+                or (
+                    not result.triggered_rules
+                    and not result.internal_metadata.get("narrative_context")
+                )
+            )
+        )
+        mode = "exact_source" if direct or exact_review else "semantic_rag"
         return result.model_copy(
             update={
                 "internal_metadata": {
@@ -812,6 +832,17 @@ class OccupationalFitnessWorkflow:
             (output / "evidence_pack.json").read_text(encoding="utf-8")
         )
         validate_report_inputs(case, result, evidence)
+        if (
+            review
+            and review["status"] == "completed_no_issues"
+            and self.config.llm.enabled
+            and self.config.llm.semantic_review_enabled
+        ):
+            checked, check = semantic_review(
+                case, self.book.field_specs, self.config.llm, pdf_ranges(output / input_copy)
+            )
+            if check["status"] != review["status"] or digest(checked.facts) != digest(case.facts):
+                raise ValueError("Source review could not reproduce the saved clinical facts")
         context_version = result.internal_metadata.get("narrative_context_version", 1)
         replayed = (
             self.red_flag.evaluate(case)

@@ -18,7 +18,12 @@ def test_standard_workflow_preserves_model_review_and_deterministic_routing():
     assert config.llm.semantic_review_enabled is False
     assert config.llm.route_classification_enabled is False
     assert config.llm.narrative_enabled is False
-    assert config.llm.model == "qwen3:14b"
+    assert config.llm.model == "qwen3.6:27b-q8_0"
+    assert (
+        config.llm.model_digest
+        == "80152c7d70ac9ce1a025b7882cde8bc8ce4d1a0d76fb543cc4baa9a81f6702e9"
+    )
+    assert config.llm.context_length == 36864
     assert config.llm.evidence_classification_enabled is False
     assert config.llm.think is False
 

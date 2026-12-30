@@ -7,7 +7,7 @@
   <img alt="Source-bound verification" src="https://img.shields.io/badge/Verification-Source_bound-6255A0?style=flat-square" />
   <img alt="Research preview" src="https://img.shields.io/badge/Status-Research_preview-A4773D?style=flat-square" />
 </p>
-<p align="center"><a href="#method">Method</a> · <a href="#evaluation">Evaluation</a> · <a href="#quick-start">Quick start</a> · <a href="#reproducibility">Reproducibility</a> · <a href="#engineering-map">Engineering map</a> · <a href="docs/d2-workflow-guide.html">中文流程说明</a></p>
+<p align="center"><a href="#method">Method</a> · <a href="#evaluation">Evaluation</a> · <a href="#quick-start">Quick start</a> · <a href="#reproducibility">Reproducibility</a> · <a href="#engineering-map">Engineering map</a> · <a href="docs/d2-workflow-guide.html">Workflow guide (Chinese)</a></p>
 
 ![D2 method overview: frozen evidence, model-specific proposals, independent premise audit, P/Q comparative review, program validation and isolated scoring.](docs/assets/d2-method-overview.png)
 
@@ -248,7 +248,7 @@ Open [localhost:8000](http://127.0.0.1:8000). Offline mode starts the integrated
 | Local view | Contents |
 |:---|:---|
 | [Unified comparison](http://127.0.0.1:8786/#unified-comparison) | Historical results, direct-path D2 and screened-path D2 in separate columns |
-| [Workflow guide / 中文](http://127.0.0.1:8786/workflow-guide) | Illustrated steps, terminology and model-path explanations |
+| [Workflow guide (Chinese)](http://127.0.0.1:8786/workflow-guide) | Illustrated steps, terminology and model-path explanations |
 | [Self-contained HTML](docs/d2-workflow-guide.html) | Download and open locally; GitHub shows HTML source |
 
 Research weights are separate downloads. Starting the dashboard reads saved records; it does not start an experiment.
@@ -310,15 +310,17 @@ bash scripts/test_web.sh
 
 <p align="center"><sub>Original passages. Explicit evidence boundaries. Inspectable decisions.</sub></p>
 
-## Windows CMD 启动前端与 RAG
+## Run the workspace on Windows
 
-工作台的 HTML、CSS、JavaScript 和 API 由同一个 FastAPI 服务提供。无需安装 Node.js 或运行 npm。以下命令使用 Windows **命令提示符（CMD）**，每个代码块按行执行。
+FastAPI serves the frontend and API on the same port. You only need one server. Run the commands below in **Windows Command Prompt (CMD)**.
 
-### 1. 首次获取项目
+[Setup](#1-get-the-project) · [Start the workspace](#4-start-the-workspace) · [Offline mode](#5-run-offline) · [Configuration](#configuration-reference) · [Project structure](#project-structure)
 
-准备 Git、Python 3.11 或更高版本（下方示例使用 3.11）。完整 RAG 还需要安装 [Ollama](https://ollama.com/download/windows)。已有项目的用户可直接进入项目根目录，从第 2 步开始。
+### 1. Get the project
 
-部分历史实验输出的文件名包含 Windows 不支持的冒号。新下载时用稀疏检出获取工作台所需目录，Git 会同时保留根目录下的配置文件和 PDF。
+Install Git and Python 3.11 or later. The commands below use Python 3.11. For model inference, also install [Ollama for Windows](https://ollama.com/download/windows).
+
+If you already have the project, open its root directory and continue with step 2. For a new checkout, use sparse checkout to avoid archived experiment filenames that contain characters Windows does not support. Git also includes the root files, including the PDFs and `pyproject.toml`.
 
 ```cmd
 git clone --filter=blob:none --no-checkout https://github.com/Zicheng-Xie/Occupational-Fitness-Platform.git
@@ -327,9 +329,9 @@ git sparse-checkout set --cone configs data schemas scripts src
 git checkout main
 ```
 
-### 2. 首次安装 Python 依赖
+### 2. Install dependencies
 
-在包含 `pyproject.toml` 的项目根目录执行。已有可用的 `.venv` 时跳过第一行。
+Run these commands from the project root. Skip the first line if you already have a working virtual environment.
 
 ```cmd
 py -3.11 -m venv .venv
@@ -339,11 +341,11 @@ python -m pip install -e ".[api,chroma]"
 python -m pip check
 ```
 
-安装命令会根据 [pyproject.toml](pyproject.toml) 自动安装基础依赖 Pydantic、PyYAML、PyMuPDF、psutil，Web 服务依赖 FastAPI、Uvicorn，以及向量检索依赖 ChromaDB、Ollama Python 客户端。Ollama 服务需要单独安装。仅运行离线工作台时可将安装命令改为 `python -m pip install -e ".[api]"`，然后跳到第 5 步。
+[pyproject.toml](pyproject.toml) defines the core dependencies (Pydantic, PyYAML, PyMuPDF and psutil), the API dependencies (FastAPI and Uvicorn), and the vector retrieval dependencies (ChromaDB and the Ollama Python client). The Ollama service is installed separately. For offline use only, install `python -m pip install -e ".[api]"` instead and continue with step 5.
 
-### 3. 准备完整 RAG 模型
+### 3. Set up local models
 
-打开 Ollama 应用。如果服务尚未启动，在独立 CMD 窗口执行 `ollama serve` 并保留该窗口。在项目窗口下载模型，已安装时只需检查列表。
+Open the Ollama app. If the service is not running, run `ollama serve` in a separate CMD window and leave it open. Download the models once, then check their names and digests.
 
 ```cmd
 ollama pull qwen3.6:27b-q8_0
@@ -352,11 +354,11 @@ ollama list
 curl.exe http://127.0.0.1:11434/api/tags
 ```
 
-[在线配置](configs/workflow.yaml) 使用 Qwen3.6 27B Q8_0 做证据审计和候选判断比较，使用 nomic-embed-text 做向量检索。模型上下文为 36,864。请预留足够的磁盘和内存。工作台会核对生成模型的完整 digest，缺少模型或指纹不符时不会自动改用 14B。若出现指纹错误，请对照上方接口返回的 digest 和配置中的 `model_digest`，确认安装的是对应版本。
+The [online profile](configs/workflow.yaml) uses Qwen3.6 27B Q8_0 for evidence review and proposal comparison, and nomic-embed-text for embeddings. Allow enough disk space and memory for the 27B model and its 36,864-token context. The application checks the model digest before inference. A missing model or mismatched digest blocks the call without falling back to 14B.
 
-### 4. 日常启动完整工作台
+### 4. Start the workspace
 
-确认 Ollama 正在运行。每次打开新 CMD 窗口后进入项目根目录，按实际位置修改第一行路径。
+Keep Ollama running. Replace the example path with your project directory.
 
 ```cmd
 cd /d "E:\project\Occupational-Fitness-Platform"
@@ -365,11 +367,11 @@ set "FITNESS_WORKFLOW_CONFIG=configs/workflow.yaml"
 python -m uvicorn occupational_fitness_rag.api:app --host 127.0.0.1 --port 8017
 ```
 
-首次启动需要准备向量索引。看到 `Application startup complete` 后打开 **[工作台首页](http://127.0.0.1:8017/)**。保留服务窗口，按 `Ctrl+C` 停止。若 8017 已占用，可改用其他端口并同步修改浏览器地址。
+The first launch may take longer while the vector index is prepared. Once the terminal shows `Application startup complete`, open the **[workspace](http://127.0.0.1:8017/)**. Keep the window open and press `Ctrl+C` to stop the server.
 
-### 5. 离线试跑与检查
+### 5. Run offline
 
-无需下载模型即可检查页面、规则分流和报告流程。在项目根目录执行以下命令，使用同一端口前先停止在线服务。
+To try the interface, rules and draft reports without downloading models, stop any server using port 8017 and run these commands from the project root.
 
 ```cmd
 call .venv\Scripts\activate.bat
@@ -377,95 +379,71 @@ set "FITNESS_WORKFLOW_CONFIG=configs/workflow.offline.yaml"
 python -m uvicorn occupational_fitness_rag.api:app --host 127.0.0.1 --port 8017
 ```
 
-两种模式都可在另一个 CMD 窗口检查服务。
+### 6. Verify the installation
+
+In either mode, check the service from a second CMD window.
 
 ```cmd
 curl.exe http://127.0.0.1:8017/health
 ```
 
-返回 `"status":"ok"` 表示 API 已就绪。要验证真实模型调用，请按第 4 步启动，选择 Vision，使用[合成视力病例](data/cases/aftd_guideline_100_20261226/inputs/notes/CASE-AF7395F5.txt)提交评估。在 `outputs/runs/CASE-AF7395F5/` 对应运行目录查看 `llm_judgment_audit.json`，确认状态为 `completed` 且模型为 `qwen3.6:27b-q8_0`。规则直接命中的病例可能跳过模型。离线结果位于 `outputs/runs_offline/`。所有输出均为待人工复核的草稿。
+A response containing `"status":"ok"` confirms API readiness. To check model inference, start the online profile, select **Vision** and submit the [synthetic vision case](data/cases/aftd_guideline_100_20261226/inputs/notes/CASE-AF7395F5.txt). Open the latest run under `outputs/runs/CASE-AF7395F5/` and check that `llm_judgment_audit.json` records `completed` and `qwen3.6:27b-q8_0`. Cases resolved directly by rules may skip inference. Offline runs are saved under `outputs/runs_offline/`. All reports are drafts for human review.
 
-## 项目结构与配置速查
+## Configuration reference
 
-**常用入口** · [工作台首页](http://127.0.0.1:8017/) · [接口说明](http://127.0.0.1:8017/docs) · [在线配置](configs/workflow.yaml) · [离线配置](configs/workflow.offline.yaml) · [前端源码](src/occupational_fitness_rag/web/static/) · [C100 数据](data/cases/aftd_guideline_100_20261226/)
+[Online profile](configs/workflow.yaml) · [Offline profile](configs/workflow.offline.yaml) · [Frontend source](src/occupational_fitness_rag/web/static/) · [C100 dataset](data/cases/aftd_guideline_100_20261226/)
 
-### 从提交病例到查看报告
+The table shows the online defaults. Dotted keys describe nested YAML fields. For example, edit `model` under `llm` to change `llm.model`. Restart the server after editing the configuration.
 
-```mermaid
-flowchart TD
-    UI["浏览器 · 表单、文本或文件"] --> API["FastAPI · 接收请求"]
-    API --> Job["后台评估队列 · 返回 job_id"]
-    Job --> Intake["提取病例事实 · Red Flag 规则分流"]
-    Intake -->|精确引用| Exact["绑定指南原文"]
-    Intake -->|需要检索| Search["在线 Chroma 检索 / 离线混合检索"]
-    Search -->|在线| Audit["Qwen3.6 27B · 核对病例原句与指南条款"]
-    Audit -->|需要进一步比较| PQ["比较两份候选判断并校验引用"]
-    Audit -->|通过审计| Review["检查缺失字段与证据"]
-    PQ --> Review
-    Exact --> Review
-    Search -->|离线| Review
-    Review --> Report["生成报告草稿、表单建议与审计记录"]
-    Report --> Result["前端轮询获取结果 · 查看证据并人工复核"]
-```
-
-### 配置改哪里
-
-默认在线入口读取 [configs/workflow.yaml](configs/workflow.yaml)。表中使用点号表示 YAML 层级，例如 `llm.model` 是 `llm:` 下的 `model:`。修改后用 `Ctrl+C` 停止服务，再按第 4 步启动。
-
-| 想修改的内容 | 文件与位置 | 当前在线值或操作 |
+| Setting | Where to edit | Default |
 |---|---|---|
-| **生成模型版本和指纹** | [workflow.yaml · llm](configs/workflow.yaml#L17-L24) | `llm.model` = `qwen3.6:27b-q8_0`，同时核对 `llm.model_digest` |
-| **生成模型服务地址** | [workflow.yaml · base_url](configs/workflow.yaml#L20) | `llm.base_url` = `http://127.0.0.1:11434` |
-| 上下文和请求超时 | [workflow.yaml · 推理参数](configs/workflow.yaml#L24-L38) | `llm.context_length` = 36864，`llm.timeout_seconds` = 600 秒 |
-| **向量模型和地址** | [workflow.yaml · embedding](configs/workflow.yaml#L14-L16) | `retrieval.embedding_model` = `nomic-embed-text`，`retrieval.ollama_url` = `http://127.0.0.1:11434` |
-| 检索方式与证据数量 | [workflow.yaml · retrieval](configs/workflow.yaml#L7-L13) | `mode` = `chroma`，`candidate_k` = 20，`top_k` = 10 |
-| 向量索引 | [workflow.yaml · 索引](configs/workflow.yaml#L12-L13) | `retrieval.persist_directory` = `data/knowledge/indexes/chroma` |
-| 规则、指南锚点和证据目录 | [workflow.yaml · 来源](configs/workflow.yaml#L3-L5) | [规则文件](configs/rules/austroads_commercial_v1.yaml) · [锚点](configs/source_anchors.json) · [证据目录](data/knowledge/processed/source_catalogue.json) |
-| 报告保存目录 | [workflow.yaml · output_directory](configs/workflow.yaml#L6) | `outputs/runs/<case_id>/<run_id>/` |
-| 在线、离线或自定义配置 | [api.py · 配置入口](src/occupational_fitness_rag/api.py#L319) | 启动前在同一 CMD 设置 `FITNESS_WORKFLOW_CONFIG` |
-| **前端和 API 端口** | 第 4 步的 Uvicorn 命令 | 修改 `--port 8017`。前端与 API 共用端口，浏览器使用相同地址 |
+| Generation model and fingerprint | [llm.model and llm.model_digest](configs/workflow.yaml#L17-L24) | `qwen3.6:27b-q8_0` with a pinned digest |
+| Generation endpoint | [llm.base_url](configs/workflow.yaml#L20) | `http://127.0.0.1:11434` |
+| Context and timeout | [llm.context_length and llm.timeout_seconds](configs/workflow.yaml#L24-L38) | 36,864 tokens and 600 seconds |
+| Embedding model and endpoint | [retrieval.embedding_model and retrieval.ollama_url](configs/workflow.yaml#L14-L16) | `nomic-embed-text` at `http://127.0.0.1:11434` |
+| Retrieval and ranking | [retrieval.mode, candidate_k and top_k](configs/workflow.yaml#L7-L13) | Chroma, 20 candidates, up to 10 results |
+| Vector index | [retrieval.persist_directory](configs/workflow.yaml#L12-L13) | `data/knowledge/indexes/chroma` |
+| Rules and evidence sources | [rules, anchors and catalogue](configs/workflow.yaml#L3-L5) | [Rules](configs/rules/austroads_commercial_v1.yaml) · [Anchors](configs/source_anchors.json) · [Catalogue](data/knowledge/processed/source_catalogue.json) |
+| Reports | [output_directory](configs/workflow.yaml#L6) | `outputs/runs/<case_id>/<run_id>/` |
+| Active profile | [FITNESS_WORKFLOW_CONFIG](src/occupational_fitness_rag/api.py#L319) | `configs/workflow.yaml` |
+| Frontend and API port | [Uvicorn command](#4-start-the-workspace) | `--port 8017` |
 
-**更换模型时**，先用 `ollama pull 模型名:标签` 安装，再执行 `curl.exe http://127.0.0.1:11434/api/tags`。找到对应的 `name` 和完整 `digest`，一起写入配置。若在同一台机器上更改 Ollama 端口，生成和向量服务共用该实例时要同时更新两处地址。[本机地址校验](src/occupational_fitness_rag/llm.py#L17-L25)只允许回环地址。切换向量模型后，首次启动需要重新准备索引。
+**Changing models.** Install the intended version with `ollama pull <model>:<tag>`. Verify its name and full digest against the intended release using `curl.exe http://127.0.0.1:11434/api/tags`, then update both fields in the profile. Changing the embedding model requires a new index.
 
-### 前端页面与后端接口
+**Changing ports.** If both models share one Ollama instance, update both endpoint URLs when its port changes. The [URL validator](src/occupational_fitness_rag/llm.py#L17-L25) accepts only loopback addresses. If you change the Uvicorn port, use the same port in the browser and health check.
 
-| 要改的功能 | 主要文件 | 职责 |
-|---|---|---|
-| 页面布局和字段 | [index.html](src/occupational_fitness_rag/web/static/index.html) | 病例输入、确认步骤、结果区域 |
-| 视觉样式 | [workspace.css](src/occupational_fitness_rag/web/static/workspace.css) | 表单、按钮、状态提示与页面布局 |
-| 页面交互 | [workspace.js](src/occupational_fitness_rag/web/static/workspace.js) | 上传、校验、提交、查询进度、显示证据与报告 |
-| 服务入口与路由 | [api.py](src/occupational_fitness_rag/api.py) · [routes.py](src/occupational_fitness_rag/web/routes.py) | 提供首页、静态资源、评估与报告接口 |
-| 后台任务 | [jobs.py](src/occupational_fitness_rag/web/jobs.py) | 排队执行、更新进度、汇总前端响应 |
-| 表单解析与填写 | [clinical_record.py](src/occupational_fitness_rag/web/clinical_record.py) · [prefill.py](src/occupational_fitness_rag/web/prefill.py) · [fitness_form.py](src/occupational_fitness_rag/web/fitness_form.py) | 读取记录、生成预填建议、导出表单 |
-| RAG 与审计流程 | [workflow.py](src/occupational_fitness_rag/pipeline/workflow.py) · [cascade.py](src/occupational_fitness_rag/pipeline/cascade.py) · [llm.py](src/occupational_fitness_rag/llm.py) | 决定分流、调用模型、校验证据并保存结果 |
+## Project structure
 
-前端向 `POST /assessments/form`、`/assessments/text` 或 `/assessments/file` 提交病例。HTTP 202 表示任务已入队。用 `GET /assessments/jobs/{job_id}` 查询进度，完成后查看 `model_judgment_status`、`cascade_route`、`model_evidence` 和 `report_url`。
-
-### 仓库目录
-
-以下为完整仓库的主要目录。第 1 步的 Windows 稀疏检出只下载运行工作台所需的部分。
+The following tree shows the main directories in the full repository. The Windows sparse checkout includes only the directories needed to run the workspace.
 
 ```text
 Occupational-Fitness-Platform/
-├── pyproject.toml                  Python 依赖和 fitness-rag 命令入口
-├── configs/                        工作流、临床规则与实验配置
+├── pyproject.toml                 Dependencies and fitness-rag command
+├── configs/                       Workflow profiles, rules and experiment settings
 ├── data/
-│   ├── cases/                      病例正文、输入清单与独立评测参考答案
-│   └── knowledge/                  指南原文、证据目录和向量索引
+│   ├── cases/                     Case notes, input inventories and evaluation references
+│   └── knowledge/                 Guidelines, evidence catalogue and vector indexes
 ├── src/occupational_fitness_rag/
-│   ├── api.py · commands.py        Web 服务与命令行入口
-│   ├── web/static/                 HTML、CSS 和 JavaScript
-│   ├── web/                        接口、任务队列和 PDF 表单
-│   ├── case_intake/ · rules/       病例解析、事实核对与规则分流
-│   ├── ingestion/ · indexing/      知识库处理与索引构建
-│   ├── retrieval/                  指南检索、排序及精确引用
-│   ├── pipeline/ · llm.py          工作流编排与 Ollama 客户端
-│   ├── evaluation/                 C100 审计、D2 比较与研究评测
-│   ├── schemas/                    Python 数据结构和校验
-│   └── reporting/                  报告与证据展示
-├── schemas/                        接口和数据交换规范
-├── scripts/ · tools/               启动、验证、实验和研究工具
-├── tests/ · .github/workflows/     自动化测试与 GitHub Actions
-├── docs/ · examples/               使用说明与示例
-└── outputs/                        运行结果、报告与实验归档
+│   ├── api.py                     FastAPI application
+│   ├── commands.py                Command-line entry point
+│   ├── web/                       Routes, background jobs and PDF forms
+│   │   └── static/                Frontend HTML, CSS and JavaScript
+│   ├── case_intake/               Case parsing and fact verification
+│   ├── rules/                     Clinical rules and routing
+│   ├── ingestion/                 Guideline processing
+│   ├── indexing/                  Index construction
+│   ├── retrieval/                 Evidence search, ranking and citations
+│   ├── pipeline/                  Assessment workflow and cascade
+│   ├── llm.py                     Ollama client
+│   ├── evaluation/                C100 audits, D2 comparisons and evaluation
+│   ├── schemas/                   Python data models and validation
+│   └── reporting/                 Draft reports and evidence presentation
+├── schemas/                       Data exchange contracts
+├── scripts/                       Setup and validation scripts
+├── tools/                         Research and experiment utilities
+├── tests/                         Automated tests
+├── .github/workflows/             GitHub Actions
+├── docs/                          Documentation
+├── examples/                      Usage examples
+└── outputs/                       Reports, run records and experiment archives
 ```

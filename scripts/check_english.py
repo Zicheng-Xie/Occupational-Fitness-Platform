@@ -26,6 +26,11 @@ CJK = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U0002fa1f]")
 LOCALIZED_FILES = {
     # Chinese research dashboards, their localization fixtures and C100 reference material.
     "docs/c100-workspace.md",
+    "data/cases/aftd_guideline_100_20261214/README.md",
+    "docs/c100_and_cascade_20261226.md",
+    "docs/experiment_observatory_20261216.md",
+    "docs/fresh100_pause_and_timing_audit_20261217.md",
+    "docs/fresh100_q35_screened_d2_20261214.md",
     "data/cases/aftd_guideline_100_20261226/README.md",
     "data/cases/aftd_guideline_100_20261226/reference/answer_key.json",
     "data/cases/aftd_guideline_100_20261226/reference/answer_key.md",
@@ -68,6 +73,10 @@ LOCALIZED_FILES = {
     "tools/report_seven_local_experiments.py",
 }
 LOCALIZED_PREFIXES = (
+    "outputs/presentations/agent_architecture_20261217/",
+    "outputs/presentations/agent_architecture_20261217_v2/",
+    "outputs/presentations/agent_framework_july_style_merged/",
+    "outputs/presentations/unified_agent_framework_v3/",
     "outputs/experiments/",
     "outputs/reproducibility/",
     "ccfa-workfiles/",

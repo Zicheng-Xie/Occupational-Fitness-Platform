@@ -384,3 +384,88 @@ curl.exe http://127.0.0.1:8017/health
 ```
 
 返回 `"status":"ok"` 表示 API 已就绪。要验证真实模型调用，请按第 4 步启动，选择 Vision，使用[合成视力病例](data/cases/aftd_guideline_100_20261226/inputs/notes/CASE-AF7395F5.txt)提交评估。在 `outputs/runs/CASE-AF7395F5/` 对应运行目录查看 `llm_judgment_audit.json`，确认状态为 `completed` 且模型为 `qwen3.6:27b-q8_0`。规则直接命中的病例可能跳过模型。离线结果位于 `outputs/runs_offline/`。所有输出均为待人工复核的草稿。
+
+## 项目结构与配置速查
+
+**常用入口** · [工作台首页](http://127.0.0.1:8017/) · [接口说明](http://127.0.0.1:8017/docs) · [在线配置](configs/workflow.yaml) · [离线配置](configs/workflow.offline.yaml) · [前端源码](src/occupational_fitness_rag/web/static/) · [C100 数据](data/cases/aftd_guideline_100_20261226/)
+
+### 从提交病例到查看报告
+
+```mermaid
+flowchart TD
+    UI["浏览器 · 表单、文本或文件"] --> API["FastAPI · 接收请求"]
+    API --> Job["后台评估队列 · 返回 job_id"]
+    Job --> Intake["提取病例事实 · Red Flag 规则分流"]
+    Intake -->|精确引用| Exact["绑定指南原文"]
+    Intake -->|需要检索| Search["在线 Chroma 检索 / 离线混合检索"]
+    Search -->|在线| Audit["Qwen3.6 27B · 核对病例原句与指南条款"]
+    Audit -->|需要进一步比较| PQ["比较两份候选判断并校验引用"]
+    Audit -->|通过审计| Review["检查缺失字段与证据"]
+    PQ --> Review
+    Exact --> Review
+    Search -->|离线| Review
+    Review --> Report["生成报告草稿、表单建议与审计记录"]
+    Report --> Result["前端轮询获取结果 · 查看证据并人工复核"]
+```
+
+### 配置改哪里
+
+默认在线入口读取 [configs/workflow.yaml](configs/workflow.yaml)。表中使用点号表示 YAML 层级，例如 `llm.model` 是 `llm:` 下的 `model:`。修改后用 `Ctrl+C` 停止服务，再按第 4 步启动。
+
+| 想修改的内容 | 文件与位置 | 当前在线值或操作 |
+|---|---|---|
+| **生成模型版本和指纹** | [workflow.yaml · llm](configs/workflow.yaml#L17-L24) | `llm.model` = `qwen3.6:27b-q8_0`，同时核对 `llm.model_digest` |
+| **生成模型服务地址** | [workflow.yaml · base_url](configs/workflow.yaml#L20) | `llm.base_url` = `http://127.0.0.1:11434` |
+| 上下文和请求超时 | [workflow.yaml · 推理参数](configs/workflow.yaml#L24-L38) | `llm.context_length` = 36864，`llm.timeout_seconds` = 600 秒 |
+| **向量模型和地址** | [workflow.yaml · embedding](configs/workflow.yaml#L14-L16) | `retrieval.embedding_model` = `nomic-embed-text`，`retrieval.ollama_url` = `http://127.0.0.1:11434` |
+| 检索方式与证据数量 | [workflow.yaml · retrieval](configs/workflow.yaml#L7-L13) | `mode` = `chroma`，`candidate_k` = 20，`top_k` = 10 |
+| 向量索引 | [workflow.yaml · 索引](configs/workflow.yaml#L12-L13) | `retrieval.persist_directory` = `data/knowledge/indexes/chroma` |
+| 规则、指南锚点和证据目录 | [workflow.yaml · 来源](configs/workflow.yaml#L3-L5) | [规则文件](configs/rules/austroads_commercial_v1.yaml) · [锚点](configs/source_anchors.json) · [证据目录](data/knowledge/processed/source_catalogue.json) |
+| 报告保存目录 | [workflow.yaml · output_directory](configs/workflow.yaml#L6) | `outputs/runs/<case_id>/<run_id>/` |
+| 在线、离线或自定义配置 | [api.py · 配置入口](src/occupational_fitness_rag/api.py#L319) | 启动前在同一 CMD 设置 `FITNESS_WORKFLOW_CONFIG` |
+| **前端和 API 端口** | 第 4 步的 Uvicorn 命令 | 修改 `--port 8017`。前端与 API 共用端口，浏览器使用相同地址 |
+
+**更换模型时**，先用 `ollama pull 模型名:标签` 安装，再执行 `curl.exe http://127.0.0.1:11434/api/tags`。找到对应的 `name` 和完整 `digest`，一起写入配置。若在同一台机器上更改 Ollama 端口，生成和向量服务共用该实例时要同时更新两处地址。[本机地址校验](src/occupational_fitness_rag/llm.py#L17-L25)只允许回环地址。切换向量模型后，首次启动需要重新准备索引。
+
+### 前端页面与后端接口
+
+| 要改的功能 | 主要文件 | 职责 |
+|---|---|---|
+| 页面布局和字段 | [index.html](src/occupational_fitness_rag/web/static/index.html) | 病例输入、确认步骤、结果区域 |
+| 视觉样式 | [workspace.css](src/occupational_fitness_rag/web/static/workspace.css) | 表单、按钮、状态提示与页面布局 |
+| 页面交互 | [workspace.js](src/occupational_fitness_rag/web/static/workspace.js) | 上传、校验、提交、查询进度、显示证据与报告 |
+| 服务入口与路由 | [api.py](src/occupational_fitness_rag/api.py) · [routes.py](src/occupational_fitness_rag/web/routes.py) | 提供首页、静态资源、评估与报告接口 |
+| 后台任务 | [jobs.py](src/occupational_fitness_rag/web/jobs.py) | 排队执行、更新进度、汇总前端响应 |
+| 表单解析与填写 | [clinical_record.py](src/occupational_fitness_rag/web/clinical_record.py) · [prefill.py](src/occupational_fitness_rag/web/prefill.py) · [fitness_form.py](src/occupational_fitness_rag/web/fitness_form.py) | 读取记录、生成预填建议、导出表单 |
+| RAG 与审计流程 | [workflow.py](src/occupational_fitness_rag/pipeline/workflow.py) · [cascade.py](src/occupational_fitness_rag/pipeline/cascade.py) · [llm.py](src/occupational_fitness_rag/llm.py) | 决定分流、调用模型、校验证据并保存结果 |
+
+前端向 `POST /assessments/form`、`/assessments/text` 或 `/assessments/file` 提交病例。HTTP 202 表示任务已入队。用 `GET /assessments/jobs/{job_id}` 查询进度，完成后查看 `model_judgment_status`、`cascade_route`、`model_evidence` 和 `report_url`。
+
+### 仓库目录
+
+以下为完整仓库的主要目录。第 1 步的 Windows 稀疏检出只下载运行工作台所需的部分。
+
+```text
+Occupational-Fitness-Platform/
+├── pyproject.toml                  Python 依赖和 fitness-rag 命令入口
+├── configs/                        工作流、临床规则与实验配置
+├── data/
+│   ├── cases/                      病例正文、输入清单与独立评测参考答案
+│   └── knowledge/                  指南原文、证据目录和向量索引
+├── src/occupational_fitness_rag/
+│   ├── api.py · commands.py        Web 服务与命令行入口
+│   ├── web/static/                 HTML、CSS 和 JavaScript
+│   ├── web/                        接口、任务队列和 PDF 表单
+│   ├── case_intake/ · rules/       病例解析、事实核对与规则分流
+│   ├── ingestion/ · indexing/      知识库处理与索引构建
+│   ├── retrieval/                  指南检索、排序及精确引用
+│   ├── pipeline/ · llm.py          工作流编排与 Ollama 客户端
+│   ├── evaluation/                 C100 审计、D2 比较与研究评测
+│   ├── schemas/                    Python 数据结构和校验
+│   └── reporting/                  报告与证据展示
+├── schemas/                        接口和数据交换规范
+├── scripts/ · tools/               启动、验证、实验和研究工具
+├── tests/ · .github/workflows/     自动化测试与 GitHub Actions
+├── docs/ · examples/               使用说明与示例
+└── outputs/                        运行结果、报告与实验归档
+```

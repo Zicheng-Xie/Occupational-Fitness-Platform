@@ -309,3 +309,78 @@ bash scripts/test_web.sh
 | Validation | [Current integration checks](docs/sync_validation_20261213.md) · [Earlier validation](docs/sync_validation_20261129.md) |
 
 <p align="center"><sub>Original passages. Explicit evidence boundaries. Inspectable decisions.</sub></p>
+
+## Windows CMD 启动前端与 RAG
+
+工作台的 HTML、CSS、JavaScript 和 API 由同一个 FastAPI 服务提供。无需安装 Node.js 或运行 npm。以下命令使用 Windows **命令提示符（CMD）**，每个代码块按行执行。
+
+### 1. 首次获取项目
+
+准备 Git、Python 3.11 或更高版本（下方示例使用 3.11）。完整 RAG 还需要安装 [Ollama](https://ollama.com/download/windows)。已有项目的用户可直接进入项目根目录，从第 2 步开始。
+
+部分历史实验输出的文件名包含 Windows 不支持的冒号。新下载时用稀疏检出获取工作台所需目录，Git 会同时保留根目录下的配置文件和 PDF。
+
+```cmd
+git clone --filter=blob:none --no-checkout https://github.com/Zicheng-Xie/Occupational-Fitness-Platform.git
+cd Occupational-Fitness-Platform
+git sparse-checkout set --cone configs data schemas scripts src
+git checkout main
+```
+
+### 2. 首次安装 Python 依赖
+
+在包含 `pyproject.toml` 的项目根目录执行。已有可用的 `.venv` 时跳过第一行。
+
+```cmd
+py -3.11 -m venv .venv
+call .venv\Scripts\activate.bat
+python -m pip install --upgrade pip
+python -m pip install -e ".[api,chroma]"
+python -m pip check
+```
+
+安装命令会根据 [pyproject.toml](pyproject.toml) 自动安装基础依赖 Pydantic、PyYAML、PyMuPDF、psutil，Web 服务依赖 FastAPI、Uvicorn，以及向量检索依赖 ChromaDB、Ollama Python 客户端。Ollama 服务需要单独安装。仅运行离线工作台时可将安装命令改为 `python -m pip install -e ".[api]"`，然后跳到第 5 步。
+
+### 3. 准备完整 RAG 模型
+
+打开 Ollama 应用。如果服务尚未启动，在独立 CMD 窗口执行 `ollama serve` 并保留该窗口。在项目窗口下载模型，已安装时只需检查列表。
+
+```cmd
+ollama pull qwen3.6:27b-q8_0
+ollama pull nomic-embed-text:latest
+ollama list
+curl.exe http://127.0.0.1:11434/api/tags
+```
+
+[在线配置](configs/workflow.yaml) 使用 Qwen3.6 27B Q8_0 做证据审计和候选判断比较，使用 nomic-embed-text 做向量检索。模型上下文为 36,864。请预留足够的磁盘和内存。工作台会核对生成模型的完整 digest，缺少模型或指纹不符时不会自动改用 14B。若出现指纹错误，请对照上方接口返回的 digest 和配置中的 `model_digest`，确认安装的是对应版本。
+
+### 4. 日常启动完整工作台
+
+确认 Ollama 正在运行。每次打开新 CMD 窗口后进入项目根目录，按实际位置修改第一行路径。
+
+```cmd
+cd /d "E:\project\Occupational-Fitness-Platform"
+call .venv\Scripts\activate.bat
+set "FITNESS_WORKFLOW_CONFIG=configs/workflow.yaml"
+python -m uvicorn occupational_fitness_rag.api:app --host 127.0.0.1 --port 8017
+```
+
+首次启动需要准备向量索引。看到 `Application startup complete` 后打开 **[工作台首页](http://127.0.0.1:8017/)**。保留服务窗口，按 `Ctrl+C` 停止。若 8017 已占用，可改用其他端口并同步修改浏览器地址。
+
+### 5. 离线试跑与检查
+
+无需下载模型即可检查页面、规则分流和报告流程。在项目根目录执行以下命令，使用同一端口前先停止在线服务。
+
+```cmd
+call .venv\Scripts\activate.bat
+set "FITNESS_WORKFLOW_CONFIG=configs/workflow.offline.yaml"
+python -m uvicorn occupational_fitness_rag.api:app --host 127.0.0.1 --port 8017
+```
+
+两种模式都可在另一个 CMD 窗口检查服务。
+
+```cmd
+curl.exe http://127.0.0.1:8017/health
+```
+
+返回 `"status":"ok"` 表示 API 已就绪。要验证真实模型调用，请按第 4 步启动，选择 Vision，使用[合成视力病例](data/cases/aftd_guideline_100_20261226/inputs/notes/CASE-AF7395F5.txt)提交评估。在 `outputs/runs/CASE-AF7395F5/` 对应运行目录查看 `llm_judgment_audit.json`，确认状态为 `completed` 且模型为 `qwen3.6:27b-q8_0`。规则直接命中的病例可能跳过模型。离线结果位于 `outputs/runs_offline/`。所有输出均为待人工复核的草稿。

@@ -84,6 +84,23 @@ class FormSubmission(TextSubmission):
         return self
 
 
+CLINICIAN_REVIEW_FIELDS = {
+    "assessment_opinion",
+    "corrective_lenses",
+    "hearing_aid",
+    "other_aid",
+    "local_doctor_referral",
+    "specialist_referral",
+    "drug_test",
+    "practical_driver_test",
+    "other_management",
+    "management_details",
+    "review_plan",
+    "review_interval",
+    "other_comments",
+}
+
+
 class FinalizeSubmission(BaseModel):
     model_config = ConfigDict(extra="forbid")
     assessment_opinion: str = Field(
@@ -101,9 +118,18 @@ class FinalizeSubmission(BaseModel):
     review_plan: str = Field(pattern=r"^(schedule|frequent|not_selected)$")
     review_interval: str = Field(pattern=r"^(|1 month|3 months|6 months|1 year)$")
     other_comments: str = Field(max_length=1000)
+    clinician_approved_fields: list[str]
+    clinician_confirmation: bool
 
     @model_validator(mode="after")
     def require_management_details(self):
+        approved = set(self.clinician_approved_fields)
+        if not self.clinician_confirmation or approved != CLINICIAN_REVIEW_FIELDS:
+            missing = sorted(CLINICIAN_REVIEW_FIELDS - approved)
+            raise ValueError(
+                "Every form item requires clinician approval before finalisation"
+                + (f": {', '.join(missing)}" if missing else "")
+            )
         if (
             any(
                 (
@@ -142,7 +168,7 @@ def attach_routes(app):
         response.headers["Cache-Control"] = "no-store"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+            "img-src 'self' data:; frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         )
         return response
 
@@ -292,6 +318,40 @@ def attach_routes(app):
             raise HTTPException(404, "Job not found. Saved reports remain in Assessment records.")
         return record
 
+    @app.post("/assessments/jobs/{job_id}/preview-form")
+    def preview_completed_form(job_id: str, decisions: FinalizeSubmission):
+        from tempfile import TemporaryDirectory
+
+        from occupational_fitness_rag.web.fitness_form import create_completed_form
+
+        record = app.state.jobs.get(job_id)
+        if record is None or record.get("status") != "completed":
+            raise HTTPException(409, "Complete the assessment before previewing.")
+        run = app.state.jobs.output_root / record["case_id"] / record["run_id"]
+        data_path = run / "fitness_to_drive_form.json"
+        if not data_path.is_file():
+            raise HTTPException(404, "Form data was not found.")
+        data = json.loads(data_path.read_text(encoding="utf-8"))
+        data.update(decisions.model_dump())
+        with TemporaryDirectory(prefix="fitness-preview-") as folder:
+            path = Path(folder) / "preview.pdf"
+            create_completed_form(
+                app.state.workflow.root / "AFTD2022_Fitness_to_Drive_Report-December-2022.pdf",
+                path,
+                data,
+                record["outcome"],
+                record.get("model_judgment"),
+            )
+            content = path.read_bytes()
+        return Response(
+            content,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": 'inline; filename="preview.pdf"',
+                "Cache-Control": "no-store",
+            },
+        )
+
     @app.post("/assessments/jobs/{job_id}/completed-form")
     def finalize_completed_form(job_id: str, decisions: FinalizeSubmission):
         record = app.state.jobs.get(job_id)
@@ -320,7 +380,9 @@ def attach_routes(app):
         for path in app.state.jobs.output_root.glob("*/run-*/run_manifest.json"):
             try:
                 manifest = json.loads(path.read_text(encoding="utf-8"))
-                result = json.loads((path.parent / "rule_result.json").read_text(encoding="utf-8"))
+                result = json.loads(
+                    (path.parent / "gp_review_note.json").read_text(encoding="utf-8")
+                )
                 case_id, run_id = path.parent.parent.name, path.parent.name
                 final_forms = sorted(
                     name

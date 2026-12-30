@@ -207,7 +207,7 @@ def _load_existing_text_case(root: Path, case_id: str) -> ExperimentCase | None:
 
 
 def _final_text_output(result: WorkflowRuleResult, classification: str) -> FinalTextOutput:
-    use_rag = result.route != "fast_path"
+    use_rag = result.internal_metadata["evidence_mode"] == "semantic_rag"
     mode = "RAG_INPUT" if use_rag else "DIRECT_RESULT"
     classification_label = {
         "RED_FLAG": "Red flag: an explicit driving-safety risk is present",
@@ -377,12 +377,16 @@ def create_app(config_path: str | None = None, *, output_root=None) -> FastAPI:
                 )
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
-        category = {
-            "fast_path": "local_result",
-            "missing_information": "needs_more_information",
-            "rag_review": "rag_fusion",
-            "human_review": "rag_fusion",
-        }[result.route]
+        category = (
+            "local_result"
+            if result.internal_metadata["evidence_mode"] == "exact_source"
+            else {
+                "fast_path": "local_result",
+                "missing_information": "needs_more_information",
+                "rag_review": "rag_fusion",
+                "human_review": "rag_fusion",
+            }[result.route]
+        )
         source_ids = sorted(
             {source_id for item in result.rag_requests for source_id in item.source_ids}
         )
@@ -401,7 +405,7 @@ def create_app(config_path: str | None = None, *, output_root=None) -> FastAPI:
                 for citation in citations
                 if citation is not None
             ],
-            # Every route binds its required evidence; non-fast routes also rank.
+            # The request projection is available for audit on both paths.
             "rag_input": result.rag_input().model_dump(mode="json"),
         }
 

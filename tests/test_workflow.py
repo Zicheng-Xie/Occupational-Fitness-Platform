@@ -358,6 +358,29 @@ def test_report_rejects_cross_case_evidence(workflow):
         build_review_note(case, result, evidence.model_copy(update={"case_id": "WRONG"}))
 
 
+def test_evidence_review_updates_report_outcome(workflow, tmp_path):
+    from occupational_fitness_rag.schemas.workflow import LocalModelJudgment, Outcome
+
+    case = _case(workflow, {})
+    result, evidence, fallback = workflow.assess(case)
+    assert result.assessment_outcome == Outcome.INSUFFICIENT
+    assert fallback.assessment_outcome is None
+    assert "Awaiting clinician review" in fallback.summary
+    judgment = LocalModelJudgment(
+        assessment_outcome=Outcome.CONDITIONAL,
+        explanation="Synthetic report rendering fixture.",
+        source_ids=["test-source"],
+    )
+    note = build_review_note(case, result, evidence, judgment)
+    assert note.assessment_outcome == judgment.assessment_outcome
+    assert note.rule_result_sha256 == fallback.rule_result_sha256
+    assert "May meet conditional standard" in note.summary
+    assert "Insufficient information" in note.review_checklist[-1]
+    reports = render_reports(case, result, evidence, note, ROOT, tmp_path)
+    assert note.summary in reports["draft_report.md"]
+    assert note.review_checklist[-1] in reports["draft_report.html"]
+
+
 def test_html_escapes_input(workflow, tmp_path):
     case = _case(workflow, {}, text="<script>alert('x')</script>")
     result, evidence, note = workflow.assess(case)
@@ -437,14 +460,3 @@ def test_blank_pdf_page_is_not_silently_ignored(workflow, tmp_path):
         document.save(path)
     with pytest.raises(ValueError, match="page 2.*OCR"):
         extract_traceable_file(path, workflow.book.field_specs)
-
-
-def test_fast_path_still_binds_sources_without_ranking(workflow):
-    case = extract_traceable_file(
-        ROOT / "data/cases/synthetic_expansion/SYN-EXT-001.txt", workflow.book.field_specs
-    )
-    result, evidence, note = workflow.assess(case)
-    assert result.route == "fast_path"
-    assert evidence.retrieval["ranking_calls"] == 0
-    assert evidence.evidence_items
-    assert note.status == "DRAFT" and note.signed_at is None

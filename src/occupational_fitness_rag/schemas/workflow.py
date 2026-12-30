@@ -239,6 +239,23 @@ class ClinicianFormAdvice(Contract):
     fact_fields: list[str] = Field(default_factory=list, max_length=10)
 
 
+class FormDecision(Contract):
+    form_field: Literal[
+        "corrective_lenses",
+        "hearing_aid",
+        "other_aid",
+        "local_doctor_referral",
+        "specialist_referral",
+        "drug_test",
+        "practical_driver_test",
+        "other_management",
+    ]
+    decision: Literal["recommended", "not_recommended", "uncertain", "not_mentioned"]
+    reason: str = Field(min_length=1, max_length=350)
+    source_ids: list[str] = Field(default_factory=list, max_length=5)
+    fact_fields: list[str] = Field(default_factory=list, max_length=10)
+
+
 class LocalModelJudgment(Contract):
     assessment_outcome: Outcome
     explanation: str = Field(min_length=1, max_length=700)
@@ -246,6 +263,7 @@ class LocalModelJudgment(Contract):
     source_ids: list[str] = Field(min_length=1, max_length=10)
     fact_fields: list[str] = Field(default_factory=list, max_length=20)
     form_advice: list[ClinicianFormAdvice] = Field(default_factory=list, max_length=6)
+    form_decisions: list[FormDecision] = Field(default_factory=list, max_length=8)
 
     @model_validator(mode="before")
     @classmethod
@@ -265,12 +283,13 @@ class ReviewNote(Contract):
     schema_version: Literal["1.2.0"] = "1.2.0"
     case_id: str
     status: Literal["DRAFT"] = "DRAFT"
-    assessment_outcome: Outcome
+    assessment_outcome: Outcome | None
     modules: list[ModuleAssessment]
     rule_result_sha256: str
     evidence_pack_sha256: str
     summary: str
     review_checklist: list[str]
+    form_prefill: dict = Field(default_factory=dict)
     llm_commentary: str | None = None
     llm_judgment: LocalModelJudgment | None = None
     clinician_name: None = None

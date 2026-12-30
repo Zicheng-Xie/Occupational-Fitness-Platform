@@ -75,7 +75,7 @@ class OllamaClient:
         self.resolved_digest = None
         self.opener = build_opener(ProxyHandler({}))
 
-    def generate(self, system: str, payload: dict, contract: type[BaseModel]):
+    def verify_model(self):
         if self.resolved_digest is None:
             with self.opener.open(
                 self.base_url + "/api/tags", timeout=self.config.timeout_seconds
@@ -88,9 +88,12 @@ class OllamaClient:
             self.resolved_digest = current["digest"]
             if self.config.model_digest and self.config.model_digest != self.resolved_digest:
                 raise ValueError("Installed model fingerprint differs from configured model")
+
+    def generate(self, system: str, payload: dict, contract: type[BaseModel]):
+        self.verify_model()
         body = {
             "model": self.config.model,
-            "stream": False,
+            "stream": True,
             "format": contract.model_json_schema(),
             "keep_alive": "10m",
             "options": {
@@ -113,8 +116,19 @@ class OllamaClient:
             method="POST",
         )
         with self.opener.open(request, timeout=self.config.timeout_seconds) as response:
-            raw = json.load(response)
-        if raw.get("done_reason") == "length" or raw.get("done") is False:
+            # Keep the read timeout on idle gaps while slower models generate tokens.
+            parts = []
+            raw = {}
+            for line in response:
+                if not line.strip():
+                    continue
+                raw = json.loads(line)
+                if raw.get("error"):
+                    raise ValueError(raw["error"])
+                parts.append(raw.get("message", {}).get("content", ""))
+                if raw.get("done") is True:
+                    break
+        if raw.get("done_reason") == "length" or raw.get("done") is not True:
             raise ValueError("Model output was incomplete; no partial facts will be accepted")
         self.calls.append(
             {
@@ -128,7 +142,7 @@ class OllamaClient:
                 )
             }
         )
-        return contract.model_validate_json(raw["message"]["content"])
+        return contract.model_validate_json("".join(parts))
 
     @staticmethod
     def _field_module(name: str) -> str:
@@ -218,22 +232,20 @@ class OllamaClient:
         ).commentary
 
     def judgment(self, fixed_payload: dict) -> LocalModelJudgment:
-        return self.generate(
-            "Return exactly one JSON object with assessment_outcome, explanation, "
-            "source_ids and fact_fields. Judge only from "
-            "verified_patient_facts and the supplied ranked "
-            "guideline_evidence. The nurse note is context, not an additional verified fact. "
-            "Cite only supplied source_ids. fact_fields may contain keys from "
-            "verified_patient_facts or names from required_missing_fields. Missing information "
-            "must not be "
-            "assumed normal. If required_missing_fields is non-empty, assessment_outcome must "
-            "be insufficient_information and the explanation must identify the material gaps. "
-            "Explain concisely which verified facts meet or fail which supplied "
-            "criteria. This is an unverified local-model proposal requiring clinician review; "
-            "do not claim licensing approval.",
-            fixed_payload,
-            LocalModelJudgment,
+        from .pipeline.cascade import review
+
+        self.verify_model()
+        self.cascade_trace = {}
+        return review(self, fixed_payload, self.cascade_trace)
+
+    def chat(self, body):
+        request = Request(
+            self.base_url + "/api/chat",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
         )
+        with self.opener.open(request, timeout=self.config.timeout_seconds) as response:
+            return json.load(response)
 
     def classify_route(self, text: str, deterministic_result: dict) -> dict:
         if len(text) > self.config.max_input_chars:

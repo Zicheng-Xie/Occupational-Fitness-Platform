@@ -10,6 +10,7 @@ from occupational_fitness_rag.reporting.semantic_review import review_lines
 from occupational_fitness_rag.schemas.red_flag_result import WorkflowRuleResult
 from occupational_fitness_rag.schemas.workflow import (
     ClinicalCase,
+    LocalModelJudgment,
     ReviewNote,
     WorkflowEvidencePack,
 )
@@ -61,7 +62,10 @@ def validate_report_inputs(case, result, evidence):
 
 
 def build_review_note(
-    case: ClinicalCase, result: WorkflowRuleResult, evidence: WorkflowEvidencePack
+    case: ClinicalCase,
+    result: WorkflowRuleResult,
+    evidence: WorkflowEvidencePack,
+    judgment: LocalModelJudgment | None = None,
 ) -> ReviewNote:
     validate_report_inputs(case, result, evidence)
     missing = sorted({key for m in result.modules for key in m.missing_fields})
@@ -77,13 +81,22 @@ def build_review_note(
     checklist += [
         f"Unresolved guideline evidence request: {key}" for key in evidence.unresolved_requests
     ]
+    outcome = judgment.assessment_outcome if judgment else None
+    if result.internal_metadata.get("evidence_mode") == "exact_source":
+        outcome = result.assessment_outcome
+    if judgment and outcome != result.assessment_outcome:
+        checklist.append(
+            f"Reconcile the rule outcome ({LABELS[result.assessment_outcome]}) with the "
+            f"evidence review proposal ({LABELS[outcome]}) before signing."
+        )
     return ReviewNote(
         case_id=case.case_id,
-        assessment_outcome=result.assessment_outcome,
+        assessment_outcome=outcome,
+        llm_judgment=judgment,
         modules=result.modules,
         rule_result_sha256=digest(result),
         evidence_pack_sha256=digest(evidence),
-        summary=f"{case.case_id}: {LABELS[result.assessment_outcome]}. {len(result.modules)} requested modules; {len(missing)} unresolved fact fields. This draft is occupational fitness decision support. The result is limited to the implemented criteria and is not a licensing or employment decision.",
+        summary=f"{case.case_id}: {LABELS[outcome] if outcome else 'Awaiting clinician review (no validated evidence-based proposal)'}. {len(result.modules)} requested modules; {len(missing)} unresolved fact fields. This draft is occupational fitness decision support. The result is limited to the implemented criteria and is not a licensing or employment decision.",
         review_checklist=checklist,
     )
 
@@ -103,10 +116,11 @@ def render_reports(case, result, evidence, note, root: Path, output: Path) -> di
         f"# Clinical review draft — {case.case_id}",
         "",
         note.summary,
+        "[Prefilled form for clinician review](draft_fitness_to_drive_report.pdf)",
         "",
         "**DRAFT · pending_clinical_review · Clinical sign-off pending**",
         "",
-        "| Module | Provisional outcome | Route | Missing fields |",
+        "| Module | Rule routing finding | Route | Missing fields |",
         "|---|---|---|---|",
     ]
     for module in result.modules:

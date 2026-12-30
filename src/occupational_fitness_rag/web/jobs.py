@@ -155,55 +155,138 @@ class AssessmentJobs:
                 }
                 for category, group in sorted(unresolved.items())
             ]
+            note = json.loads((run / "gp_review_note.json").read_text(encoding="utf-8"))
+            outcome = note["assessment_outcome"]
+            prefill = note["form_prefill"]
             completed_form = None
             if form_data:
                 from occupational_fitness_rag.web.fitness_form import add_completed_form_to_run
 
                 completed_form = add_completed_form_to_run(
-                    self.workflow.root, run, form_data, result["assessment_outcome"]
+                    self.workflow.root, run, {**prefill["suggestions"], **form_data}, outcome
                 )
             manifest = json.loads((run / "run_manifest.json").read_text(encoding="utf-8"))
             deterministic_outcome = result["assessment_outcome"]
-            outcome = (
-                model_judgment["assessment_outcome"] if model_judgment else deterministic_outcome
-            )
-            form_suggestions = {
-                "assessment_opinion": {
-                    "meets_unconditional_standard": "unconditional",
-                    "may_meet_conditional_standard": "conditional",
-                    "temporarily_unfit": "temporary",
-                    "does_not_meet_standard": "permanent",
-                    "insufficient_information": "blank",
-                }[outcome],
-                "local_doctor_referral": outcome == "insufficient_information",
-                "review_plan": (
-                    "frequent"
-                    if outcome
-                    in {
-                        "may_meet_conditional_standard",
-                        "temporarily_unfit",
-                        "insufficient_information",
-                    }
-                    else "schedule"
-                ),
-                "other_comments": (
-                    "Further clinical information is required before a final fitness opinion can be made."
-                    if outcome == "insufficient_information"
-                    else ""
-                ),
-            }
-            triggered_rule_ids = {item.get("rule_id") for item in result.get("triggered_rules", [])}
             facts = structured_case.get("facts", {})
-            if (
-                "HEAR-COM-SCREEN-001" in triggered_rule_ids
-                and facts.get("hearing.clinical_assessment", {}).get("value") == "no_hearing_loss"
-            ):
-                form_suggestions["hearing_aid"] = False
-            if (
-                "VIS-COM-SCREEN-001" in triggered_rule_ids
-                and facts.get("vision.uncorrected.better_eye", {}).get("status") == "present"
-            ):
-                form_suggestions["corrective_lenses"] = False
+            form_suggestions = dict(prefill["suggestions"])
+            recommended_actions = (model_judgment or {}).get("recommended_actions", [])
+            if recommended_actions:
+                form_suggestions["management_details"] = " ".join(recommended_actions)[:1000]
+            form_review_items = {}
+            if prefill["source"] == "direct_red_flag":
+                supporting = [
+                    rule
+                    for rule in result["triggered_rules"]
+                    if rule["assessment_outcome"] == outcome
+                ]
+                source_ids = {sid for rule in supporting for sid in rule["source_ids"]}
+                for item in prefill["guideline_evidence"]:
+                    model_evidence.append(
+                        {
+                            **item,
+                            "quote": item["source_text"],
+                            "url": f"/guideline/highlight/{item['source_id']}.pdf#page=1",
+                        }
+                    )
+                form_review_items["assessment_opinion"] = {
+                    "status": "rule_suggestion",
+                    "reasons": [rule["reason"] for rule in supporting],
+                    "patient_quotes": list(
+                        dict.fromkeys(
+                            quote for rule in supporting for quote in rule["source_evidence"]
+                        )
+                    ),
+                    "source_ids": [
+                        item["source_id"]
+                        for item in model_evidence
+                        if item["source_id"] in source_ids
+                    ],
+                }
+            for advice in (model_judgment or {}).get("form_advice", []):
+                patient_quotes = []
+                for fact_field in advice.get("fact_fields", []):
+                    for item in facts.get(fact_field, {}).get("evidence", []):
+                        quote = item.get("quote")
+                        if quote and quote not in patient_quotes:
+                            patient_quotes.append(quote)
+                for form_field in advice.get("form_fields", []):
+                    item = form_review_items.setdefault(
+                        form_field, {"reasons": [], "patient_quotes": [], "source_ids": []}
+                    )
+                    if advice.get("advice") not in item["reasons"]:
+                        item["reasons"].append(advice["advice"])
+                    item["patient_quotes"] = list(
+                        dict.fromkeys([*item["patient_quotes"], *patient_quotes])
+                    )
+                    item["source_ids"] = list(
+                        dict.fromkeys([*item["source_ids"], *advice.get("source_ids", [])])
+                    )
+            action_reviews = prefill["actions"]
+            for field, review in action_reviews.items():
+                if review["value"] is not None:
+                    form_suggestions[field] = review["value"]
+                else:
+                    form_suggestions.pop(field, None)
+                previous = form_review_items.get(field, {})
+                review["source_ids"] = previous.get("source_ids", [])
+                review["patient_quotes"] = list(
+                    dict.fromkeys(review["patient_quotes"] + previous.get("patient_quotes", []))
+                )
+                form_review_items[field] = review
+            selected_actions = [
+                quote
+                for review in action_reviews.values()
+                if review["status"] == "recommended"
+                for quote in review["patient_quotes"]
+            ]
+            if selected_actions:
+                form_suggestions["management_details"] = " ".join(dict.fromkeys(selected_actions))[
+                    :1000
+                ]
+            model_actions = []
+            for decision in (model_judgment or {}).get("form_decisions", []):
+                field = decision["form_field"]
+                explicit = action_reviews.get(field, {})
+                state = decision["decision"]
+                # Explicit note statements (including uncertainty/conflicts) remain visible.
+                if explicit.get("status") != "not_mentioned":
+                    continue
+                if state not in {"recommended", "not_recommended"}:
+                    continue
+                form_suggestions[field] = state == "recommended"
+                quotes = [
+                    e["quote"]
+                    for f in decision["fact_fields"]
+                    for e in facts.get(f, {}).get("evidence", [])
+                    if e.get("quote")
+                ]
+                form_review_items[field] = {
+                    "status": "model_suggestion",
+                    "reasons": [decision["reason"]],
+                    "patient_quotes": list(dict.fromkeys(quotes)),
+                    "source_ids": decision["source_ids"],
+                }
+                if state == "recommended":
+                    model_actions.append(decision["reason"])
+                for source_id in decision["source_ids"]:
+                    if any(e["source_id"] == source_id for e in model_evidence):
+                        continue
+                    citation = self.workflow.catalogue.citation(source_id)
+                    if citation:
+                        model_evidence.append(
+                            {
+                                "source_id": source_id,
+                                "section": citation.section,
+                                "printed_page": citation.printed_page,
+                                "pdf_page": citation.pdf_page,
+                                "quote": citation.evidence_text,
+                                "url": f"/guideline/highlight/{source_id}.pdf#page=1",
+                            }
+                        )
+            if model_actions:
+                form_suggestions["management_details"] = " ".join(
+                    dict.fromkeys([*selected_actions, *model_actions])
+                )[:1000]
             self._update(
                 job_id,
                 status="completed",
@@ -213,10 +296,13 @@ class AssessmentJobs:
                 deterministic_outcome=deterministic_outcome,
                 model_judgment=model_judgment,
                 model_evidence=model_evidence,
+                form_prefill=prefill,
                 model_judgment_status=judgment_audit.get("status", "not_recorded"),
+                cascade_route=judgment_audit.get("cascade", {}).get("route"),
                 model_judgment_error=judgment_audit.get("reason"),
                 route=result["route"],
                 form_suggestions=form_suggestions,
+                form_review_items=form_review_items,
                 llm_status=manifest["llm_status"],
                 semantic_review_status=manifest.get("semantic_review_status", "not_recorded"),
                 decision_basis=decision_basis,

@@ -17,6 +17,7 @@ from occupational_fitness_rag.provenance import digest
 from occupational_fitness_rag.retrieval.indicators import IndicatorRetriever, knowledge_chunks
 from occupational_fitness_rag.schemas.indicator import IndicatorRequest
 from occupational_fitness_rag.web.fitness_form import create_completed_form
+from occupational_fitness_rag.web.routes import CLINICIAN_REVIEW_FIELDS, FinalizeSubmission
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -40,24 +41,58 @@ def test_browser_text_submission_creates_verified_report(workspace):
     home = client.get("/")
     assert home.status_code == 200
     assert "Upload the clinical record and nurse note" in home.text
-    assert "Developer page" in home.text
+    assert "Technical resources" in home.text
     assert "Run deterministic Red Flag rules" not in home.text
     assert "Run the Austroads RAG pipeline" not in home.text
     assert 'value="hearing" checked' not in home.text
     assert client.get("/docs").status_code == 200
     workspace_js = client.get("/assets/workspace.js")
     assert workspace_js.status_code == 200
-    assert "Local-model review of retrieved Top K evidence" in workspace_js.text
-    assert "deterministic rule fallback, not a model conclusion" in workspace_js.text
-    assert "Model advice" in workspace_js.text
+    assert "Clinical review" in workspace_js.text
+    assert "An assessment could not be confirmed." in workspace_js.text
+    assert "Clinical recommendations" in workspace_js.text
     assert "Evidence used" in workspace_js.text
+    assert "evidenceExcerpt" in workspace_js.text
     assert "For clinician review only" in workspace_js.text
     assert "Evidence-based suggestion for this field" in workspace_js.text
     assert "yellow highlight" in workspace_js.text
+    assert "Review and approve all items" in workspace_js.text
+    assert "Not mentioned — left blank" in workspace_js.text
+    assert "Confirm and preview complete PDF" in workspace_js.text
+    assert "Generate final PDF" in workspace_js.text
+    assert "Clinician approves this item" in workspace_js.text
+    assert "was not accepted solely from automated output" in workspace_js.text
     workspace_css = client.get("/assets/workspace.css")
     assert workspace_css.status_code == 200
     assert ".model-review-context .guideline-source blockquote" in workspace_css.text
     assert "overflow-wrap:anywhere" in workspace_css.text
+    assert "max-width:1180px" in workspace_css.text
+    assert ".decision-review-dialog" in workspace_css.text
+    assert ".item-approval.approved" in workspace_css.text
+
+
+def test_final_form_requires_approval_for_every_clinician_review_item():
+    payload = {
+        "assessment_opinion": "blank",
+        "corrective_lenses": False,
+        "hearing_aid": False,
+        "other_aid": False,
+        "local_doctor_referral": False,
+        "specialist_referral": False,
+        "drug_test": False,
+        "practical_driver_test": False,
+        "other_management": False,
+        "management_details": "",
+        "review_plan": "not_selected",
+        "review_interval": "",
+        "other_comments": "",
+        "clinician_approved_fields": sorted(CLINICIAN_REVIEW_FIELDS),
+        "clinician_confirmation": True,
+    }
+    assert FinalizeSubmission(**payload).clinician_confirmation is True
+    payload["clinician_approved_fields"] = ["assessment_opinion"]
+    with pytest.raises(ValueError, match="Every form item requires clinician approval"):
+        FinalizeSubmission(**payload)
 
 
 def test_guideline_highlight_view_preserves_original_and_adds_yellow_annotation(workspace):
@@ -67,7 +102,7 @@ def test_guideline_highlight_view_preserves_original_and_adds_yellow_annotation(
     assert response.headers["content-type"] == "application/pdf"
     with pymupdf.open(stream=BytesIO(response.content), filetype="pdf") as document:
         assert document.page_count == 1
-        page = document[0]  # Keep the annotation owner alive for PyMuPDF.
+        page = document[0]
         annotations = list(page.annots() or [])
         assert annotations
         assert annotations[0].type[1] == "Square"
@@ -89,6 +124,7 @@ def test_browser_text_assessment_creates_verified_report(workspace):
     assert result["artifact_urls"]["rule_result"].endswith("/rule_result.json")
     assert result["artifact_urls"]["rag_input"].endswith("/rag_input.json")
     assert result["artifact_urls"]["evidence_pack"].endswith("/evidence_pack.json")
+    assert "form_review_items" in result
     assert result["decision_basis"]
     assert all(item["guideline_sources"] for item in result["decision_basis"])
     assert all(

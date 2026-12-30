@@ -43,6 +43,8 @@ from occupational_fitness_rag.schemas.workflow import (
     WorkflowRoute,
 )
 from occupational_fitness_rag.settings import RetrievalSettings, load_settings
+from occupational_fitness_rag.web.fitness_form import OPINION_OUTCOMES, create_completed_form
+from occupational_fitness_rag.web.prefill import explicit_form_actions
 
 
 class OccupationalFitnessWorkflow:
@@ -95,22 +97,21 @@ class OccupationalFitnessWorkflow:
         progress("rules")
         result = self.evaluate_red_flag(case)
         evidence = self._evidence_after_routing(result, progress)
-        note = build_review_note(case, result, evidence)
+        client = OllamaClient(self.config.llm) if self.config.llm.enabled else None
+        note, _ = self._finish_review(case, result, evidence, client)
         return result, evidence, note
 
     def from_text(self, text, case_id, modules=None):
         case, result = self.red_flag_from_text(text, case_id, modules)
         evidence = self._evidence_after_routing(result)
-        note = build_review_note(case, result, evidence)
+        client = OllamaClient(self.config.llm) if self.config.llm.enabled else None
+        note, _ = self._finish_review(case, result, evidence, client)
         return case, result, evidence, note
 
     def _evidence_after_routing(self, result: WorkflowRuleResult, progress=None):
         """Use the evidence mode chosen after deterministic clinical routing."""
 
         progress = progress or (lambda stage: None)
-        if result.route == WorkflowRoute.FAST:
-            progress("exact_source_binding")
-            return self.retriever.bind_exact(result)
         if result.internal_metadata.get("evidence_mode") == "semantic_rag":
             progress("retrieval")
             return self.retriever.run(result.rag_input())
@@ -136,9 +137,19 @@ class OccupationalFitnessWorkflow:
             )
         }
         triggered = {rule.rule_id for rule in result.triggered_rules}
+        decisive = {
+            rule.rule_id
+            for rule in result.triggered_rules
+            if result.internal_metadata.get("evidence_mode") == "exact_source"
+            and rule.assessment_outcome == result.assessment_outcome
+        }
         ordered_items = sorted(
             evidence.evidence_items,
-            key=lambda item: (item.rule_id not in triggered, item.rule_id),
+            key=lambda item: (
+                item.rule_id not in decisive,
+                item.rule_id not in triggered,
+                item.rule_id,
+            ),
         )
         sources_by_module = {}
         for item in ordered_items:
@@ -181,6 +192,8 @@ class OccupationalFitnessWorkflow:
                     {
                         "source_id": citation.source_id,
                         "section": citation.section,
+                        "module": self.catalogue.units[source_id]["condition"],
+                        "table_row": self.catalogue.units[source_id].get("table_row"),
                         "pdf_page": citation.pdf_page,
                         "source_text": citation.evidence_text,
                     }
@@ -188,7 +201,7 @@ class OccupationalFitnessWorkflow:
         return {
             "case_id": case.case_id,
             "modules": case.modules_requested,
-            "nurse_note": case.source_text[:4000],
+            "nurse_note": case.source_text,
             "verified_patient_facts": facts,
             "required_missing_fields": sorted({item.field for item in result.missing_information}),
             "guideline_evidence": guideline_evidence,
@@ -367,7 +380,32 @@ class OccupationalFitnessWorkflow:
             and judgment.assessment_outcome != Outcome.INSUFFICIENT
         ):
             raise ValueError("Local-model judgment ignored required missing information")
-        return judgment
+        # Keep the model's field decisions separate from template-based advice.
+        # Citation validation is a provenance check, not clinical approval.
+        safe_decisions = []
+        counts = {}
+        for decision in judgment.form_decisions:
+            counts[decision.form_field] = counts.get(decision.form_field, 0) + 1
+        for decision in judgment.form_decisions:
+            if counts[decision.form_field] != 1:
+                continue
+            if set(decision.source_ids) - sources:
+                continue
+            if set(decision.fact_fields) - set(payload["verified_patient_facts"]):
+                continue
+            if decision.decision in {"recommended", "not_recommended"}:
+                if not decision.source_ids or not decision.fact_fields:
+                    continue
+                prefixes = {s.split("-")[1] for s in decision.source_ids}
+                if decision.form_field == "hearing_aid" and "HEAR" not in prefixes:
+                    continue
+                if decision.form_field == "corrective_lenses" and "VIS" not in prefixes:
+                    continue
+                # Current five-module corpus has no validated drug-testing policy.
+                if decision.form_field == "drug_test":
+                    continue
+            safe_decisions.append(decision)
+        return judgment.model_copy(update={"form_decisions": safe_decisions})
 
     def red_flag_from_text(self, text, case_id, modules=None):
         """Build the canonical Red Flag result without invoking retrieval."""
@@ -407,114 +445,106 @@ class OccupationalFitnessWorkflow:
                     "error_type": type(exc).__name__,
                 }
             result = self.red_flag.apply_route_suggestion(result, suggestion)
-        if result.route == WorkflowRoute.FAST:
-            result = result.model_copy(
-                update={
-                    "internal_metadata": {
-                        **result.internal_metadata,
-                        "evidence_mode": "exact_source",
-                        "evidence_mode_decision": {
-                            "status": "deterministic",
-                            "mode": "exact_source",
-                            "reason": "Fast-path rules bind their authoritative PDF sources without semantic retrieval.",
-                            "model": None,
-                        },
-                    }
-                }
+        direct = (
+            result.assessment_outcome in {Outcome.MEETS, Outcome.DOES_NOT_MEET}
+            and result.route not in {WorkflowRoute.HUMAN, WorkflowRoute.MISSING}
+            and not result.missing_information
+            and all(
+                module.assessment_outcome in {Outcome.MEETS, Outcome.DOES_NOT_MEET}
+                for module in result.modules
             )
-        else:
-            result = self._select_evidence_mode(case, result)
-        return result
-
-    def _select_evidence_mode(
-        self, case: ClinicalCase, result: WorkflowRuleResult
-    ) -> WorkflowRuleResult:
-        """Select exact binding or semantic RAG without changing clinical routing."""
-
-        fallback = self._fallback_evidence_mode(result)
-        decision = {
-            "status": "deterministic_fallback",
-            "mode": fallback,
-            "reason": "Evidence mode selected from validated fact provenance and ambiguity.",
-            "model": None,
-        }
-        if self.config.llm.enabled and self.config.llm.evidence_classification_enabled:
-            client = OllamaClient(self.config.llm)
-            try:
-                proposed = client.classify_evidence_mode(
-                    case.source_text,
-                    {
-                        "route": result.route,
-                        "assessment_outcome": result.assessment_outcome,
-                        "has_red_flag": result.has_red_flag,
-                        "missing_fields": sorted(
-                            {item.field for item in result.missing_information}
-                        ),
-                        "triggered_rules": [item.rule_id for item in result.triggered_rules],
-                        "structured_fact_fields": self._structured_fact_fields(result),
-                    },
-                )
-                if proposed.get("status") == "grounded":
-                    decision = proposed
-                else:
-                    decision = {**proposed, "mode": fallback, "fallback_mode": fallback}
-            except Exception as exc:
-                decision = {
-                    "status": "unavailable",
-                    "mode": fallback,
-                    "fallback_mode": fallback,
-                    "reason": "Local evidence-mode model unavailable; deterministic fallback used.",
-                    "model": self.config.llm.model,
-                    "error_type": type(exc).__name__,
-                }
+            and any(
+                rule.assessment_outcome == result.assessment_outcome and rule.source_evidence
+                for rule in result.triggered_rules
+            )
+            and not any(
+                set(request.ambiguity_reasons) - {"cross_chapter_condition"}
+                for request in result.rag_requests
+            )
+            and not (
+                result.internal_metadata.get("llm_route", {}).get("status") == "grounded"
+                and result.internal_metadata["llm_route"]["route"] != "local_result"
+            )
+        )
+        mode = "exact_source" if direct else "semantic_rag"
         return result.model_copy(
             update={
                 "internal_metadata": {
                     **result.internal_metadata,
-                    "evidence_mode": decision["mode"],
-                    "evidence_mode_decision": decision,
+                    "evidence_mode": mode,
+                    "evidence_mode_decision": {
+                        "mode": mode,
+                        "status": "deterministic",
+                        "model": None,
+                        "reason": (
+                            "Red Flag established a supported unconditional or disqualifying outcome."
+                            if direct
+                            else "The case requires guideline context or additional evidence."
+                        ),
+                    },
                 }
             }
         )
 
-    @staticmethod
-    def _structured_fact_fields(result: WorkflowRuleResult) -> list[str]:
-        fields = set()
-        for evaluation in result.rules_evaluated:
-            for name, fact in evaluation.observed_facts.items():
-                if fact.status == "present" and any(
-                    span.quote.lstrip().startswith(name + " =") for span in fact.evidence
-                ):
-                    fields.add(name)
-        return sorted(fields)
+    def _finish_review(self, case, result, evidence, client):
+        payload = self._model_judgment_payload(case, result, evidence)
+        judgment = None
+        if result.internal_metadata["evidence_mode"] == "exact_source":
+            audit = {"status": "direct_red_flag"}
+        elif client is None:
+            audit = {"status": "disabled"}
+        else:
+            try:
+                if not payload["guideline_evidence"]:
+                    raise ValueError("No retrieved guideline evidence is available for judgment")
+                judgment = self._validate_model_judgment(client.judgment(payload), payload)
+                audit = {
+                    "status": "completed",
+                    "model": self.config.llm.model,
+                    "model_digest": client.resolved_digest,
+                    "input_fact_fields": sorted(payload["verified_patient_facts"]),
+                    "authoritative_rule_result_modified": False,
+                }
+            except Exception as exc:
+                audit = {
+                    "status": "unavailable_pending_clinician_review",
+                    "error_type": type(exc).__name__,
+                    "reason": str(exc)[:300],
+                }
+        if getattr(client, "cascade_trace", None):
+            audit["cascade"] = client.cascade_trace
+        audit["input_source_ids"] = [item["source_id"] for item in payload["guideline_evidence"]]
+        note = build_review_note(case, result, evidence, judgment)
 
-    @classmethod
-    def _fallback_evidence_mode(cls, result: WorkflowRuleResult) -> str:
-        """Use exact sources for clear structured triggers; reserve RAG for narrative ambiguity."""
-
-        evaluations = {item.rule_id: item for item in result.rules_evaluated}
-        triggered = [
-            request
-            for request in result.rag_requests
-            if request.request_type == "triggered_rule_evidence"
-        ]
-        for request in triggered:
-            evaluation = evaluations.get(request.rule_id)
-            substantive_ambiguity = set(request.ambiguity_reasons) - {"cross_chapter_condition"}
-            if substantive_ambiguity or evaluation is None or evaluation.missing_fields:
-                return "semantic_rag"
-            present = [
-                fact for fact in evaluation.observed_facts.values() if fact.status == "present"
-            ]
-            if not present or any(
-                not any(" = " in span.quote for span in fact.evidence) for fact in present
-            ):
-                return "semantic_rag"
-        if triggered:
-            return "exact_source"
-        return (
-            "semantic_rag" if result.internal_metadata.get("narrative_context") else "exact_source"
+        opinion = next(
+            (key for key, value in OPINION_OUTCOMES.items() if value == note.assessment_outcome),
+            None,
         )
+        actions = explicit_form_actions(case.source_text)
+        suggestions = {
+            field: review["value"]
+            for field, review in actions.items()
+            if review["value"] is not None
+        }
+        if opinion:
+            suggestions["assessment_opinion"] = opinion
+        if judgment:
+            for decision in judgment.form_decisions:
+                item = actions.get(decision.form_field, {})
+                if item.get("status") == "not_mentioned" and decision.decision in {
+                    "recommended",
+                    "not_recommended",
+                }:
+                    suggestions[decision.form_field] = decision.decision == "recommended"
+        form = {
+            "assessment_opinion": opinion,
+            "suggestions": suggestions,
+            "source": audit["status"],
+            "guideline_evidence": payload["guideline_evidence"],
+            "verified_patient_facts": payload["verified_patient_facts"],
+            "actions": actions,
+        }
+        return note.model_copy(update={"form_prefill": form}), audit
 
     def run_file(self, input_path, output_root=None, modules=None, progress=None):
         progress = progress or (lambda stage: None)
@@ -526,7 +556,9 @@ class OccupationalFitnessWorkflow:
         case = case.model_copy(update={"extraction_metadata": intake})
         progress("semantic_review")
         case, review = semantic_review(case, self.book.field_specs, self.config.llm, page_ranges)
-        result, evidence, note = self.assess(case, progress)
+        progress("rules")
+        result = self.evaluate_red_flag(case)
+        evidence = self._evidence_after_routing(result, progress)
         code_files = sorted((self.root / "src/occupational_fitness_rag").rglob("*.py"))
         code_hash = digest(
             {p.relative_to(self.root).as_posix(): sha256_bytes(p.read_bytes()) for p in code_files}
@@ -546,11 +578,20 @@ class OccupationalFitnessWorkflow:
         output = Path(output_root) if output_root else self.root / self.config.output_directory
         output = output / case.case_id / run_id
         # A run is immutable. Repeated execution returns a verified existing bundle.
-        if output.exists():
-            if (output / "run_manifest.json").exists():
-                self.verify_run(output)
+        while output.exists():
+            if not (output / "run_manifest.json").exists():
+                raise FileExistsError(f"Incomplete output directory exists: {output}")
+            self.verify_run(output)
+            audit_path = output / "llm_judgment_audit.json"
+            if (
+                not audit_path.exists()
+                or json.loads(audit_path.read_text(encoding="utf-8")).get("error_type")
+                != "TimeoutError"
+            ):
                 return output
-            raise FileExistsError(f"Incomplete output directory exists: {output}")
+            # Preserve the timed-out report and reuse a successful retry on future submissions.
+            run_id = "run-" + digest([run_id, "retry_timeout"])[:20]
+            output = output.parent / run_id
         output.mkdir(parents=True)
         input_copy = "source_input" + Path(input_path).suffix.lower()
         (output / input_copy).write_bytes(Path(input_path).read_bytes())
@@ -558,47 +599,17 @@ class OccupationalFitnessWorkflow:
         write_json(output / "llm_extraction_audit.json", intake)
         write_json(output / "llm_semantic_review.json", review)
         client = OllamaClient(self.config.llm) if self.config.llm.enabled else None
-        judgment_status = "disabled"
-        if client:
-            try:
-                judgment_payload = self._model_judgment_payload(case, result, evidence)
-                if not judgment_payload["guideline_evidence"]:
-                    raise ValueError("No retrieved guideline evidence is available for judgment")
-                judgment = self._validate_model_judgment(
-                    client.judgment(judgment_payload), judgment_payload
-                )
-                note = note.model_copy(update={"llm_judgment": judgment})
-                write_json(output / "llm_judgment.json", judgment)
-                write_json(
-                    output / "llm_judgment_audit.json",
-                    {
-                        "status": "completed",
-                        "model": self.config.llm.model,
-                        "model_digest": client.resolved_digest,
-                        "input_source_ids": [
-                            item["source_id"] for item in judgment_payload["guideline_evidence"]
-                        ],
-                        "input_fact_fields": sorted(judgment_payload["verified_patient_facts"]),
-                        "authoritative_rule_result_modified": False,
-                    },
-                )
-                judgment_status = "completed"
-            except Exception as exc:
-                judgment_status = "unavailable_fallback_to_rules"
-                write_json(
-                    output / "llm_judgment_audit.json",
-                    {
-                        "status": judgment_status,
-                        "error_type": type(exc).__name__,
-                        "reason": str(exc)[:300],
-                    },
-                )
-        if client and self.config.llm.narrative_enabled:
+        note, audit = self._finish_review(case, result, evidence, client)
+        judgment_status = audit["status"]
+        write_json(output / "llm_judgment_audit.json", audit)
+        if note.llm_judgment:
+            write_json(output / "llm_judgment.json", note.llm_judgment)
+        if note.llm_judgment and self.config.llm.narrative_enabled:
             try:
                 commentary = client.narrative(
                     {
                         "case_id": case.case_id,
-                        "assessment_outcome": result.assessment_outcome,
+                        "assessment_outcome": note.assessment_outcome,
                         "modules": [m.model_dump(mode="json") for m in result.modules],
                         "semantic_review": {
                             "status": review["status"],
@@ -670,6 +681,22 @@ class OccupationalFitnessWorkflow:
             "evidence_pack.json": evidence,
             "gp_review_note.json": note,
         }
+        draft_fields = dict(note.form_prefill["suggestions"])
+        references = ", ".join(
+            f"{item['source_id']} (PDF p. {item['pdf_page']})"
+            for item in note.form_prefill["guideline_evidence"]
+        )
+        draft_fields["other_comments"] = (
+            f"Draft for clinician review. Guideline references: {references}"
+        )
+        artifacts["fitness_to_drive_form.json"] = draft_fields
+        create_completed_form(
+            self.root / "AFTD2022_Fitness_to_Drive_Report-December-2022.pdf",
+            output / "draft_fitness_to_drive_report.pdf",
+            draft_fields,
+            note.assessment_outcome,
+            note.llm_judgment.model_dump() if note.llm_judgment else None,
+        )
         for name, value in artifacts.items():
             write_json(output / name, value)
         for name, text in render_reports(case, result, evidence, note, self.root, output).items():

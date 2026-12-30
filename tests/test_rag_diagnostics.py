@@ -77,15 +77,38 @@ def test_fast_path_keeps_discovery_disabled(workflow):
     assert evidence.retrieval["symptom_discovery"] == []
 
 
-def test_clear_structured_trigger_uses_exact_sources_without_semantic_rag(workflow):
-    text = (ROOT / "data/cases/synthetic_expansion/SYN-EXT-003.txt").read_text(encoding="utf-8")
-    _, result, evidence, _ = workflow.from_text(text, "CLEAR-STRUCTURED")
-    assert result.route == "rag_review"
-    assert result.has_red_flag is True
-    assert result.internal_metadata["evidence_mode"] == "exact_source"
-    assert evidence.retrieval["mode"] == "exact_source"
-    assert evidence.retrieval["ranking_calls"] == 0
-    assert all(item.semantic_query is None for item in evidence.evidence_items)
+@pytest.mark.parametrize(
+    ("case_id", "opinion"),
+    [
+        ("SYN-EXT-001", "unconditional"),
+        ("SYN-EXT-018", "permanent"),
+        ("SYN-EXT-002", None),
+        ("SYN-EXT-003", None),
+    ],
+)
+def test_red_flag_routes_converge_on_form_and_citations(workflow, case_id, opinion):
+    text = (ROOT / f"data/cases/synthetic_expansion/{case_id}.txt").read_text(encoding="utf-8")
+    _, result, evidence, note = workflow.from_text(text, case_id)
+    form = note.form_prefill
+    assert form["suggestions"].get("assessment_opinion") == opinion
+    assert form["actions"] and form["verified_patient_facts"]
+    assert 0 < len(form["guideline_evidence"]) <= workflow.config.retrieval.top_k
+    if opinion:
+        assert evidence.retrieval["invoked"] is False
+        assert evidence.retrieval["ranking_calls"] == 0
+        assert form["source"] == "direct_red_flag"
+        assert note.assessment_outcome == result.assessment_outcome
+        decisive = {
+            sid
+            for rule in result.triggered_rules
+            if rule.assessment_outcome == note.assessment_outcome
+            for sid in rule.source_ids
+        }
+        assert decisive.intersection(item["source_id"] for item in form["guideline_evidence"])
+    else:
+        assert result.internal_metadata["evidence_mode"] == "semantic_rag"
+        assert evidence.retrieval["invoked"] is True
+        assert note.assessment_outcome is None  # Model disabled in the offline fixture.
 
 
 def test_indexed_review_reconstructs_source_without_exposing_old_values(workflow):

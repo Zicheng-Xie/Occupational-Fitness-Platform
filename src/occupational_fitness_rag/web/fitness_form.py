@@ -92,11 +92,11 @@ def create_completed_form(
                 elif widget.field_name == "Check Box70":
                     widget.field_value = bool(data.get("history_known"))
                 elif widget.field_name == "Check Box71":
-                    widget.field_value = not bool(data.get("history_known"))
+                    widget.field_value = data.get("history_known") is False
                 elif widget.field_name == "Check Box72":
                     widget.field_value = bool(data.get("licence_sighted"))
                 elif widget.field_name == "Check Box73":
-                    widget.field_value = not bool(data.get("licence_sighted"))
+                    widget.field_value = data.get("licence_sighted") is False
                 elif widget.field_name == "An interim report pending further investigation":
                     widget.field_value = data.get("report_type") == "interim"
                 elif widget.field_name == "A final report of the drivers fitness to drive status":

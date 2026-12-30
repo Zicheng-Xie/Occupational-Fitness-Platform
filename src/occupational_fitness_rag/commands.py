@@ -65,11 +65,14 @@ def _assessment_summary(result, evidence, path):
                 "verified_against_source": citation["verified_against_source"],
             }
 
+    note = json.loads((path / "gp_review_note.json").read_text(encoding="utf-8"))
     return {
         "case_id": result["case_id"],
         "red_flag_classification": classification,
+        "evidence_review": note["llm_judgment"],
+        "form_prefill": note.get("form_prefill", {}),
         "has_red_flag": result["has_red_flag"],
-        "assessment_outcome": result["assessment_outcome"],
+        "assessment_outcome": note["assessment_outcome"],
         "route": result["route"],
         "triggered_rule_ids": [rule["rule_id"] for rule in result["triggered_rules"]],
         "red_flag_rule_ids": [rule["rule_id"] for rule in result["red_flags"]],
@@ -115,11 +118,12 @@ def demo(args):
     for source in inputs:
         path = workflow.run_file(source, args.output_dir)
         result = json.loads((path / "rule_result.json").read_text(encoding="utf-8"))
+        note = json.loads((path / "gp_review_note.json").read_text(encoding="utf-8"))
         outputs.append(
             {
                 "case_id": source.stem,
                 "output": path.resolve().relative_to(workflow.root).as_posix(),
-                "assessment_outcome": result["assessment_outcome"],
+                "assessment_outcome": note["assessment_outcome"],
                 "route": result["route"],
             }
         )
